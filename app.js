@@ -10,12 +10,14 @@ const CATS = {
   tisort:    { ad: 'Tişört',            slot: 'ust',  w: 1 },
   polo:      { ad: 'Polo yaka tişört',  slot: 'ust',  w: 1, g: 'e' },
   bluz:      { ad: 'Bluz',              slot: 'ust',  w: 1, g: 'k' },
+  tunik:     { ad: 'Tunik',             slot: 'ust',  w: 2, g: 'k', t: true },
   gomlek:    { ad: 'Gömlek',            slot: 'ust',  w: 2 },
   sweat:     { ad: 'Sweatshirt',        slot: 'ust',  w: 2 },
   kazak:     { ad: 'Kazak',             slot: 'ust',  w: 3 },
   hirka:     { ad: 'Hırka',             slot: 'dis',  w: 1 },
   ceket:     { ad: 'Ceket / blazer',    slot: 'dis',  w: 2 },
   trenc:     { ad: 'Trençkot',          slot: 'dis',  w: 2, su: true },
+  pardesu:   { ad: 'Pardösü',           slot: 'dis',  w: 2, g: 'k', t: true },
   yagmurluk: { ad: 'Yağmurluk',         slot: 'dis',  w: 1, su: true },
   mont:      { ad: 'Mont',              slot: 'dis',  w: 3 },
   kaban:     { ad: 'Kaban',             slot: 'dis',  w: 3 },
@@ -41,6 +43,7 @@ const CATS = {
   kolye:     { ad: 'Kolye',             slot: 'aks', grp: 'taki', g: 'k' },
   kupe:      { ad: 'Küpe',              slot: 'aks', grp: 'taki', g: 'k' },
   bilezik:   { ad: 'Bilezik / bileklik', slot: 'aks', grp: 'taki' },
+  bros:      { ad: 'Broş / şal iğnesi', slot: 'aks', grp: 'taki', g: 'k', t: true },
   saat:      { ad: 'Saat',              slot: 'aks', grp: 'saat' },
   kemer:     { ad: 'Kemer',             slot: 'aks', grp: 'kemer' },
   sapka:     { ad: 'Şapka',             slot: 'aks', grp: 'bas' },
@@ -85,8 +88,8 @@ const COLORS = [
 ];
 const COLOR = Object.fromEntries(COLORS.map(c => [c.id, c]));
 // Metinlerde kullanılan kısa adlar ve ilgi (-in) halleri
-const KISA = { canta: 'çanta', capraz: 'çapraz çanta', sirt: 'sırt çantası', sal: 'şal', bilezik: 'bilezik', ceket: 'ceket', spor: 'sneaker', topuklu: 'topuklu ayakkabı', polo: 'polo tişört', gozluk: 'güneş gözlüğü' };
-const GEN = { kaban: 'kabanın', trenc: 'trençkotun', ceket: 'ceketin', mont: 'montun', hirka: 'hırkanın', yagmurluk: 'yağmurluğun', elbise: 'elbisenin', tulum: 'tulumun' };
+const KISA = { bros: 'broş', pardesu: 'pardösü', canta: 'çanta', capraz: 'çapraz çanta', sirt: 'sırt çantası', sal: 'şal', bilezik: 'bilezik', ceket: 'ceket', spor: 'sneaker', topuklu: 'topuklu ayakkabı', polo: 'polo tişört', gozluk: 'güneş gözlüğü' };
+const GEN = { pardesu: 'pardösünün', tunik: 'tuniğin', kaban: 'kabanın', trenc: 'trençkotun', ceket: 'ceketin', mont: 'montun', hirka: 'hırkanın', yagmurluk: 'yağmurluğun', elbise: 'elbisenin', tulum: 'tulumun' };
 const shortName = (cat) => KISA[cat] || CATS[cat].ad.toLocaleLowerCase('tr');
 
 const WX = (code) => {
@@ -133,7 +136,20 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const lower = (s) => s.toLocaleLowerCase('tr');
 const cap = (s) => s.charAt(0).toLocaleUpperCase('tr') + s.slice(1);
 const slotOf = (it) => CATS[it.cat]?.slot;
-const visibleCat = (id, g) => { const c = CATS[id]; return !c.g || g === 'n' || c.g === g; };
+const visibleCat = (id, g) => {
+  const c = CATS[id];
+  if (c.t && !S.tesettur) return false;
+  if (S.tesettur && (id === 'sort' || id === 'sapka')) return false;
+  return !c.g || g === 'n' || c.g === g;
+};
+// Ortamlar (gün başına seçilir)
+const OCC = [
+  { id: 'gunluk', ad: 'Günlük' },
+  { id: 'is', ad: 'İş' },
+  { id: 'davet', ad: 'Davet / akşam' },
+  { id: 'spor', ad: 'Spor' },
+];
+const OCC_AD = Object.fromEntries(OCC.map(o => [o.id, o.ad]));
 
 // ---------- Depolama (IndexedDB) ----------
 const DB = (() => {
@@ -369,6 +385,8 @@ function scoreItem(it, c, g) {
       s -= Math.abs(w - c.topT) * 1.5;
       s += f >= 22 ? 1.5 : f >= 12 ? (g === 'k' ? 0.5 : -1) : f >= 8 ? -2.5 : -6;
       if (c.snowy) s -= 3;
+      // Davet çoğunlukla kapalı mekânda: kaban + külotlu çorapla elbise olur
+      if (c.occ === 'davet' && f < 12) s += c.snowy ? 5 : 4.5;
       if (c.windy) s -= 1.5;
       break;
     case 'dis':
@@ -383,12 +401,31 @@ function scoreItem(it, c, g) {
       if (cat === 'sandalet') s += f >= 24 ? 3 : f >= 21 ? 0 : -8;
       if (cat === 'bot' || cat === 'cizme') s += f < 10 ? 3 : f < 16 ? 0.5 : -2;
       if (cat === 'spor') s += 1.2;
-      if (cat === 'topuklu' || cat === 'babet') s += f >= 12 ? 0.5 : -2;
+      if (cat === 'topuklu' || cat === 'babet') s += f >= 12 ? 0.5 : c.occ === 'davet' ? 0 : -2;
       if (c.rainy) { if (it.su) s += 3; if (cat === 'sandalet') s -= 6; if (['klasik', 'topuklu', 'babet', 'loafer'].includes(cat)) s -= 1.5; }
       if (c.snowy && !it.su) s -= 3;
       break;
   }
   return s;
+}
+
+// Ortam (iş, davet, spor), "çok yürüyeceğim" ve tesettür tercihine göre ek puan
+function occScore(it, c) {
+  const cat = it.cat, slot = CATS[cat].slot, o = c.occ || 'gunluk';
+  const T = {
+    is: { gomlek: 2, bluz: 1.5, tunik: 1.5, kazak: 0.5, tisort: -1.5, polo: -0.5, sweat: -3, ceket: 2.5, trenc: 1, kaban: 1, pardesu: 1, mont: -0.5, hirka: 0.5, pantolon: 1.5, kot: -1, sort: -8, etek: 0.5, elbise: 0.5, tulum: 0, loafer: 2, klasik: 2, babet: 1.5, topuklu: 1, spor: -2, sandalet: -4, bot: 0.5, cizme: 0.5, canta: 1, sirt: -0.5, kravat: 1 },
+    davet: { elbise: 3, tulum: 2, bluz: 1.5, gomlek: 1, tunik: 1, kazak: -0.5, sweat: -5, tisort: -3, polo: -2, kot: -1.5, sort: -8, etek: 1.5, pantolon: 0.5, ceket: 1.5, kaban: 1, trenc: 0.5, pardesu: 1, mont: -1.5, yagmurluk: -2, hirka: 0, topuklu: 3, babet: 1.5, klasik: 2, loafer: 1, spor: -3, sandalet: 0, bot: -0.5, cizme: 0.5, canta: 1.5, sirt: -4, capraz: 0.5, kravat: 1.5 },
+    spor: { tisort: 3, sweat: 3, polo: 1, gomlek: -3, bluz: -3, tunik: -1, kazak: -1, sort: 2, kot: -1, pantolon: -0.5, etek: -6, elbise: -8, tulum: -6, ceket: -3, kaban: -3, pardesu: -2, trenc: -2, mont: 0.5, yagmurluk: 1, hirka: -0.5, spor: 5, sandalet: -3, topuklu: -10, babet: -5, klasik: -6, loafer: -5, bot: -2, cizme: -5, sirt: 2, capraz: 1, canta: -3 },
+  };
+  let s = (T[o] && T[o][cat]) || 0;
+  // Soğukta blazer tek başına yetmez; iş günü bonusu kalın dış giyime kalsın
+  if (cat === 'ceket' && c.feel < 10 && s > 0) s = 0;
+  if (c.walk) s += ({ topuklu: -6, klasik: -1, babet: -0.5, cizme: -0.5, spor: 1.5, loafer: 0.5, capraz: 1, sirt: 1, canta: -0.5 })[cat] || 0;
+  if (c.tst) {
+    s += ({ tunik: 2, pardesu: 1.5, tisort: -2, polo: -2, elbise: 0.5, etek: 0.5, bros: 1.5, kupe: -2, sal: 1 })[cat] || 0;
+    if (cat === 'sort') s -= 50;
+  }
+  return slot === 'aks' ? s * 0.8 : s;
 }
 
 function hueDist(a, b) { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
@@ -411,8 +448,8 @@ function pickOutfit(items, c, usage, prev, rnd, g) {
   const bySlot = { ust: [], alt: [], tek: [], dis: [], ayak: [] };
   for (const it of items) {
     const slot = slotOf(it); if (!bySlot[slot]) continue;
-    let s = scoreItem(it, c, g);
-    s -= (usage[it.id] || 0) * REPEAT_W[slot];
+    let s = scoreItem(it, c, g) + occScore(it, c) + (c.fresh && c.fresh.has(it.id) ? 0.8 : 0);
+    s -= (usage[it.id] || 0) * (c.repeatW ? c.repeatW[slot] : REPEAT_W[slot]);
     const layer = slot === 'dis' || slot === 'ayak';
     if (prev && prev.ids.includes(it.id) && !layer) s -= 3;
     s += rnd() * (layer ? 0.5 : 1.5);
@@ -432,6 +469,14 @@ function pickOutfit(items, c, usage, prev, rnd, g) {
   for (const b of bases) for (const o of outerOpts) for (const y of shoeOpts) {
     const hm = harmony([b.ust?.it, b.alt?.it, b.tek?.it, o.it, y.it]);
     let total = b.s + o.s + y.s + hm.s * 1.5;
+    // Beğenilen / beğenilmeyen eşleşmeler
+    const key = pairKey(b.tek ? b.tek.it : b.ust?.it, b.tek ? y.it : b.alt?.it);
+    if (key && c.dislikes && c.dislikes.has(key)) total -= 8;
+    if (key && c.likes && c.likes.has(key)) total += 1.5;
+    // Tesettürde kısa kollu üst tek başına kalmasın
+    if (c.tst && b.ust?.it && ['tisort', 'polo'].includes(b.ust.it.cat) && !o.it) total -= 5;
+    // Seyahatte az ayakkabı ve dış giyim: daha önce seçileni tekrar kullan
+    if (c.pack) { if (y.it && c.packed && c.packed.has(y.it.id)) total += 1.5; if (o.it && c.packed && c.packed.has(o.it.id)) total += 1; }
     // Elbise/etek ile sneaker ya da bot birlikte de olur; topuklu sadece elbise/etek/pantolonla
     if (y.it && y.it.cat === 'topuklu' && b.alt && b.alt.it && b.alt.it.cat === 'sort') total -= 4;
     if (!best || total > best.total) best = { total, ust: b.ust?.it || null, alt: b.alt?.it || null, tek: b.tek?.it || null, dis: o.it, ayak: y.it, hm };
@@ -440,7 +485,10 @@ function pickOutfit(items, c, usage, prev, rnd, g) {
   return best;
 }
 
-const WARM_NEUTRALS = ['bej', 'camel', 'kahve', 'krem', 'haki'];
+function pairKey(a, b) { return a && b ? [a.id, b.id].sort().join('|') : null; }
+function outfitKey(o) { return pairKey(o.tek || o.ust, o.tek ? o.ayak : o.alt); }
+
+const WARM_NEUTRALS =['bej', 'camel', 'kahve', 'krem', 'haki'];
 function outfitPieces(o) { return [o.tek || o.ust, o.alt, o.dis, o.ayak].filter(Boolean); }
 function warmthOfPalette(o) {
   const cols = outfitPieces(o).map(p => p.color);
@@ -462,7 +510,7 @@ function pickAccessories(items, c, o, g, usage, rnd) {
     const cands = acc.filter(it => CATS[it.cat].grp === group && (!filter || filter(it)));
     let b = null;
     for (const it of cands) {
-      let s = harmony([...base, it]).s * 1.5 - (usage[it.id] || 0) * REPEAT_W.aks + rnd() * 0.8;
+      let s = harmony([...base, it]).s * 1.5 - (usage[it.id] || 0) * (c.repeatW ? c.repeatW.aks : REPEAT_W.aks) + rnd() * 0.8 + occScore(it, c);
       if (extraScore) s += extraScore(it);
       if (!b || s > b.s) b = { it, s };
     }
@@ -485,10 +533,10 @@ function pickAccessories(items, c, o, g, usage, rnd) {
       ideas.push(`${COLOR[col].img} bir omuz çantası`);
     }
   }
-  // Takı
-  if (k || acc.some(it => CATS[it.cat].grp === 'taki')) {
+  // Takı (sporda takı yok)
+  if (c.occ !== 'spor' && (k || acc.some(it => CATS[it.cat].grp === 'taki'))) {
     const highNeck = top && (top.cat === 'kazak' || top.cat === 'sweat');
-    const b1 = best('taki', null, (it) => {
+    const b1 = best('taki', c.tst ? (it => it.cat !== 'kupe') : null, (it) => {
       let s = 0;
       if (COLOR[it.color]?.m) s += it.color === metal ? 1.2 : -0.6;
       if (highNeck && it.cat === 'kolye') s -= 1.5;
@@ -496,30 +544,35 @@ function pickAccessories(items, c, o, g, usage, rnd) {
       return s;
     });
     if (take(b1)) {
-      if (k) { const b2 = best('taki', it => it.id !== b1.it.id && it.cat !== b1.it.cat && !(highNeck && it.cat === 'kolye') && (!COLOR[it.color]?.m || it.color === b1.it.color)); if (b2 && b2.s > 0) take(b2); }
+      if (k) { const b2 = best('taki', it => it.id !== b1.it.id && it.cat !== b1.it.cat && !(highNeck && it.cat === 'kolye') && !(c.tst && it.cat === 'kupe') && (!COLOR[it.color]?.m || it.color === b1.it.color)); if (b2 && b2.s > (c.occ === 'davet' ? -2 : 0)) take(b2); }
     } else if (k) {
-      ideas.push(highNeck ? `${COLOR[metal].img} iri küpeler` : `${COLOR[metal].img} ince bir kolye`);
+      if (c.tst) ideas.push(`${COLOR[metal].img} küçük bir broş ya da ince bir bilezik`);
+      else if (c.occ === 'davet') ideas.push(`${COLOR[metal].img}, ışığı yakalayan sallantılı küpeler`);
+      else ideas.push(highNeck ? `${COLOR[metal].img} iri küpeler` : `${COLOR[metal].img} ince bir kolye`);
     }
   }
   // Boyun: şal / atkı
   {
     const cold = c.feel < 10 || (c.windy && c.feel < 16);
-    const accentWanted = k && c.feel < 22 && harmony(base).kind === 'notr';
-    if (cold || accentWanted) {
-      const b = best('boyun', it => !(c.feel >= 16 && it.cat === 'atki'), (it) => {
+    const accentWanted = k && c.feel < 22 && harmony(base).kind === 'notr' && c.occ !== 'spor';
+    if (cold || accentWanted || c.tst) {
+      const b = best('boyun', it => !(c.feel >= 16 && it.cat === 'atki') && !(c.tst && it.cat === 'atki'), (it) => {
         let s = 0;
         if (cold && it.cat === 'atki') s += c.feel < 6 ? 1.5 : 0.5;
         if (accentWanted && !COLOR[it.color].n) s += 1;
+        if (c.tst && it.cat === 'sal') s += 2;
         return s;
       });
       if (!take(b) && (k || cold)) {
-        if (cold) ideas.push(`kalın örgü, ${COLOR[warmPal ? 'camel' : 'gri'].img} bir ${k ? 'şal' : 'atkı'}`);
+        if (c.tst) ideas.push(`${COLOR[harmony(base).kind === 'notr' ? pick(warmPal ? ['bordo', 'yesil', 'camel'] : ['pudra', 'bordo', 'mavi'], rnd) : (warmPal ? 'krem' : 'acikgri')].img} bir şal`);
+        else if (cold) ideas.push(`kalın örgü, ${COLOR[warmPal ? 'camel' : 'gri'].img} bir ${k ? 'şal' : 'atkı'}`);
         else ideas.push(`${COLOR[pick(warmPal ? ['bordo', 'yesil', 'turuncu'] : ['bordo', 'mavi', 'pembe'], rnd)].img} ipek bir eşarp`);
       }
     }
   }
   // Baş: bere (soğuk) / şapka (güneş)
-  if (c.feel < 5) { if (!take(best('bas', it => it.cat === 'bere'))) ideas.push(`yumuşak bir bere`); }
+  if (c.tst) { /* başörtüsü varken bere/şapka önerme */ }
+  else if (c.feel < 5) { if (!take(best('bas', it => it.cat === 'bere'))) ideas.push(`yumuşak bir bere`); }
   else if (c.sunny && c.feel >= 25) { const b = best('bas', it => it.cat === 'sapka'); if (!take(b) && k) ideas.push('geniş kenarlı hasır bir şapka'); }
   // Güneş gözlüğü
   if (c.sunny && c.feel >= 15) { if (!take(best('gozluk')) && c.feel >= 22) ideas.push('koyu camlı bir güneş gözlüğü'); }
@@ -532,28 +585,78 @@ function pickAccessories(items, c, o, g, usage, rnd) {
   return { chosen, ideas, metal };
 }
 
-function planWeek(days, items, g) {
-  const seeds = store.get('seeds', {});
+// Giyilmiş bir kombini kayıttan geri kur
+function outfitFromIds(ids, items) {
+  const byId = new Map(items.map(i => [i.id, i]));
+  const its = ids.map(id => byId.get(id)).filter(Boolean);
+  const o = { ust: null, alt: null, tek: null, dis: null, ayak: null };
+  const chosen = [];
+  for (const it of its) { const sl = slotOf(it); if (sl === 'aks') chosen.push(it); else if (!o[sl]) o[sl] = it; }
+  if (!o.tek && !o.ust && !o.alt) return null;
+  o.hm = harmony([o.ust, o.alt, o.tek, o.dis, o.ayak]);
+  o.ids = [o.ust, o.alt, o.tek, o.dis, o.ayak].filter(Boolean).map(x => x.id);
+  return { o, acc: { chosen, ideas: [], metal: warmthOfPalette(o) ? 'altin' : 'gumus' } };
+}
+
+// opts: { pack: seyahat modu (az parça, tekrar kullanım), occ: tüm günler için tek ortam, seedKey }
+function planWeek(days, allItems, g, opts = {}) {
+  const items = allItems.filter(i => !i.wash);
+  const seeds = store.get(opts.seedKey || 'seeds', {});
+  const occMap = store.get('occ', {});
+  const worn = store.get('worn', []);
+  const dislikes = new Set(store.get('dislikes', []));
+  const likes = new Set(store.get('likes', []).map(l => l.key));
   const usage = {}; let prev = null;
+  const packed = new Set();
+  // Uzun süredir giyilmeyenlere küçük bir öncelik
+  let fresh = null;
+  if (worn.length >= 3) {
+    const recent = new Set(worn.filter(w => daysBetween(w.date, todayStr()) <= 14).flatMap(w => w.ids));
+    fresh = new Set(items.filter(i => !recent.has(i.id)).map(i => i.id));
+  }
+  // Son 3 günde giyilenler bu hafta biraz geri planda kalsın
+  if (!opts.pack) {
+    const first = days[0]?.date || todayStr();
+    for (const w of worn) if (w.date < first && daysBetween(w.date, first) <= 3) for (const id of w.ids) usage[id] = (usage[id] || 0) + 1;
+  }
   return days.map(d => {
     const c = dayContext(d);
-    const r = rng(hashStr(d.date + ':' + (seeds[d.date] || 0)));
-    const o = items.some(i => slotOf(i) !== 'aks') ? pickOutfit(items, c, usage, prev, r, g) : null;
-    let acc = null;
+    const oc = opts.occ ? { o: opts.occ, walk: !!opts.walk } : (occMap[d.date] || {});
+    c.occ = oc.o || 'gunluk'; c.walk = !!oc.walk; c.tst = !!S.tesettur;
+    c.dislikes = dislikes; c.likes = likes; c.fresh = fresh;
+    if (opts.pack) { c.pack = true; c.packed = packed; c.repeatW = { ust: 1.5, alt: 0.3, tek: 1.5, dis: -0.4, ayak: -1.5, aks: -1.5 }; }
+    const r = rng(hashStr(d.date + ':' + (seeds[d.date] || 0) + (opts.pack ? ':p' : '')));
+    const w = !opts.pack && worn.find(x => x.date === d.date);
+    let o = null, acc = null, locked = false;
+    if (w) { const rb = outfitFromIds(w.ids, allItems); if (rb) { o = rb.o; acc = rb.acc; locked = true; } }
+    if (!o && items.some(i => slotOf(i) !== 'aks')) o = pickOutfit(items, c, usage, prev, r, g);
+    if (o && !acc) acc = pickAccessories(items, c, o, g, usage, r);
     if (o) {
-      acc = pickAccessories(items, c, o, g, usage, r);
-      for (const id of [...o.ids, ...acc.chosen.map(a => a.id)]) usage[id] = (usage[id] || 0) + 1;
+      for (const id of [...o.ids, ...acc.chosen.map(a => a.id)]) { usage[id] = (usage[id] || 0) + 1; packed.add(id); }
       prev = o;
     }
-    return { d, c, o, acc, r };
+    return { d, c, o, acc, r, locked };
   });
 }
+function daysBetween(a, b) { return Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5); }
+function addDays(s, n) { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 
 // ---------- Anlatım: nasıl giyilir ----------
 function styleTips(c, o, acc, g) {
   const t = [];
   const top = o.ust, alt = o.alt, dis = o.dis, ay = o.ayak, tek = o.tek;
   const has = (cat) => acc.chosen.some(a => a.cat === cat);
+  // Ortama özel ilk ipucu
+  if (c.occ === 'is') t.push(dis && dis.cat === 'ceket' ? 'Toplantıda blazerın tek düğmesini kapat, otururken aç; omuz çizgin net, duruşun rahat kalır.' : 'İş gününde tek bir net çizgi yeter: ütülü bir yaka ve temiz bir ayakkabı, kombinin geri kalanını taşır.');
+  if (c.occ === 'davet') t.push(g === 'e' ? 'Akşam için ayakkabını parlat, kemerle aynı tonda olsun; detaylar akşam ışığında daha çok görünür.' : 'Akşam ışığı parlak yüzeyleri sever: takını bir tık iddialı, çantanı küçük ve zarif seç.');
+  if (c.occ === 'spor') t.push('Hareket özgür olsun: katmanları kolay çıkarılır seç, çantada yedek bir tişört bulunsun.');
+  if (c.walk && ay) t.push(ay.cat === 'spor' ? 'Bugün çok yürüyeceğin için sneaker seçildi; şıklıktan ödün vermemek için çorabı ayakkabıyla aynı tonda seç.' : 'Çok yürüyeceksin: ayakkabın düz ve rahat olsun, yanına katlanır babet almak da akıllıca.');
+  if (c.tst) {
+    if (has('sal')) t.push('Şalı başörtüsü olarak bağlarken rengini çantan ya da ayakkabınla aynı aileden seç; yüzünün çevresinde temiz bir çerçeve oluşur.');
+    if (top && top.cat === 'tunik') t.push('Tuniği pantolonun üstüne serbest bırak; boyu kalça hizasını geçtiğinde siluet uzun ve zarif görünür.');
+    if (top && ['tisort', 'polo', 'bluz'].includes(top.cat) && dis) t.push(`Kısa kollu bir üst seçtiysen ${GEN[dis.cat] || 'dış katmanın'} kollarını kapalı tut ya da altına ince, uzun kollu bir body giy.`);
+    if (has('bros')) t.push('Broşu şalın yan tarafına, şakak hizasında tuttur; hem şalı sabitler hem de bakışı yukarı taşır.');
+  }
   if (tek) {
     if (c.feel < 18) t.push(`${cap(GEN[tek.cat])} altına ince, ${tek.color === 'siyah' || tek.color === 'lacivert' ? 'siyah' : 'ten rengi'} külotlu çorap giy; üşümezsin, siluetin de bozulmaz.`);
     if (dis && ['kaban', 'trenc', 'ceket'].includes(dis.cat)) t.push(`${cap(GEN[dis.cat])} önünü açık bırak ki ${GEN[tek.cat]} hattı görünsün; rüzgâr çıkarsa belini bir kemerle topla.`);
@@ -572,7 +675,7 @@ function styleTips(c, o, acc, g) {
     if (g === 'e' && top.cat === 'gomlek' && (!dis || c.feel >= 18)) t.push('Gömleğin kollarını dirseğin hemen altına iki tur kıvır; resmi parçayı gündelik hale getirir.');
   }
   if (dis && dis.cat === 'trenc' && !tek) t.push('Trençkotun kemerini tokalamak yerine önde gevşek bir düğümle bağla; daha akışkan ve feminen durur.');
-  if (dis && dis.cat === 'mont' && c.feel < 5) t.push('Montun fermuarını yakaya kadar çek, atkını montun içine sıkıştır; sıcaklık kaçmasın.');
+  if (dis && dis.cat === 'mont' && c.feel < 5) t.push(has('atki') || has('sal') ? 'Montun fermuarını yakaya kadar çek, atkını ya da şalını montun içine sıkıştır; sıcaklık kaçmasın.' : 'Montun fermuarını yakaya kadar çek; boynun açıkta kalmasın, sıcaklık en çok oradan kaçar.');
   if (has('sal')) t.push(c.feel < 12 ? 'Şalı ikiye katla, boynuna dola ve uçlarını halkadan geçir (Paris düğümü); hem sıcak tutar hem çok şık durur.' : 'Şalı omuzlarına gevşekçe bırak ya da boynuna tek tur dola; uçları önde serbestçe düşsün.');
   if (has('atki')) t.push('Atkıyı boynuna iki tur sar, uçlarını ceketin içine al; temiz bir yaka çizgisi bırakır.');
   if (has('kolye') && has('kupe')) t.push('Kolye ve küpe birlikte; biri ince olsun, diğeri biraz daha belirgin. Tek bir parlak nokta yeter.');
@@ -633,6 +736,9 @@ function colorPoem(c, o, acc, r) {
 
 function reasons(c) {
   const out = [`Hissedilen ~${Math.round(c.feel)}°. ${c.band}.`];
+  if (c.occ && c.occ !== 'gunluk') out.push(`Ortam: ${OCC_AD[c.occ]}. ${({ is: 'Gömlek, bluz, blazer ve düz ayakkabılar öne alındı.', davet: 'Elbise, topuklu ve zarif çantalar öne alındı.', spor: 'Sneaker, rahat üstler ve sırt çantası öne alındı.' })[c.occ]}`);
+  if (c.walk) out.push('Çok yürüyeceğin için topuklu ve sert ayakkabılar geri planda.');
+  if (c.tst) out.push('Tesettür tercihin: kapalı ve uzun parçalar, şal başörtüsü olarak öne alındı.');
   if (c.snowy) out.push('Kar bekleniyor: su geçirmez dış giyim ve bot öne alındı.');
   else if (c.rainy) out.push(`Yağmur ihtimali %${Math.round(c.d.pop)}: su geçirmez parçalar öne alındı. Şemsiyeni unutma.`);
   if (c.windy) out.push(`Rüzgâr ${Math.round(c.d.wind)} km/s'ye çıkıyor: rüzgâr kesen bir dış katman seçildi.`);
@@ -642,7 +748,7 @@ function reasons(c) {
 }
 
 // ---------- Durum ----------
-const S = { items: [], loc: store.get('loc', null), gender: store.get('gender', null), weather: null, wxError: null, filter: 'all', tab: 'week' };
+const S = { items: [], loc: store.get('loc', null), gender: store.get('gender', null), tesettur: store.get('tesettur', false), weather: null, wxError: null, filter: 'all', tab: 'week', sel: null };
 
 async function refreshItems() { S.items = (await DB.all()).filter(i => CATS[i.cat]).sort((a, b) => a.createdAt - b.createdAt); }
 async function refreshWeather() {
@@ -684,8 +790,9 @@ function renderWelcome() {
 
 function renderWeek() {
   const v = $('#view-week'); v.replaceChildren();
-  v.append(h('div', {}, h('p', { class: 'eyebrow', text: S.loc ? `${S.loc.name} · 7 gün` : 'Bu hafta' }),
-    h('h2', { class: 'page', text: 'Haftanın kombinleri' })));
+  const head = h('div', {}, h('p', { class: 'eyebrow', text: S.loc ? `${S.loc.name} · 7 günlük tahmin` : 'Bu hafta' }),
+    h('h2', { class: 'page', text: 'Bugün ne giysem?' }));
+  v.append(head);
 
   if (!S.loc) {
     v.append(h('div', { class: 'card notice' },
@@ -713,7 +820,19 @@ function renderWeek() {
 
   const plan = planWeek(S.weather.days, S.items, S.gender || 'n');
   const today = todayStr();
-  for (const { d, c, o, acc, r } of plan) {
+  if (!S.sel || !plan.some(p => p.d.date === S.sel)) S.sel = plan.some(p => p.d.date === today) ? today : plan[0].d.date;
+  head.querySelector('.page').textContent = S.sel === today ? 'Bugün ne giysem?' : `${new Date(S.sel + 'T12:00:00').toLocaleDateString('tr-TR', { weekday: 'long' })} için kombin`;
+  // Gün şeridi: 7 gün yan yana, dokununca o günün kombini açılır
+  const worn = store.get('worn', []);
+  v.append(h('div', { class: 'strip', role: 'tablist', 'aria-label': 'Günler' }, plan.map(p => {
+    const dt = new Date(p.d.date + 'T12:00:00');
+    return h('button', { class: 'daybtn', type: 'button', role: 'tab', 'aria-selected': String(p.d.date === S.sel), onclick: () => { S.sel = p.d.date; renderWeek(); } },
+      h('span', { class: 'dn', text: p.d.date === today ? 'Bugün' : dt.toLocaleDateString('tr-TR', { weekday: 'short' }) }),
+      h('span', { class: 'di', text: WX(p.d.code)[0] }),
+      h('span', { class: 'dt', text: `${Math.round(p.d.tmax)}°` }),
+      h('span', { class: 'dm', text: worn.some(w => w.date === p.d.date) ? '✓' : (store.get('occ', {})[p.d.date]?.o && store.get('occ', {})[p.d.date].o !== 'gunluk' ? OCC_AD[store.get('occ', {})[p.d.date].o].split(' ')[0] : ' ') }));
+  })));
+  for (const { d, c, o, acc, r, locked } of plan.filter(p => p.d.date === S.sel)) {
     const date = new Date(d.date + 'T12:00:00');
     const [ico, desc] = WX(d.code);
     const card = h('section', { class: 'card day' + (d.date === today ? ' today' : ''), 'aria-label': date.toLocaleDateString('tr-TR', { weekday: 'long' }) },
@@ -726,6 +845,14 @@ function renderWeek() {
         h('span', { class: 'pill rain', text: `Yağış %${Math.round(d.pop)}` }),
         h('span', { class: 'pill', text: `Rüzgâr ${Math.round(d.wind)} km/s` }),
         h('span', { class: 'pill', text: `Hissedilen ~${Math.round(c.feel)}°` })));
+    // Ortam seçimi
+    const occAll = store.get('occ', {}); const cur = occAll[d.date] || {};
+    const setOcc = (patch) => { const all = store.get('occ', {}); all[d.date] = { ...(all[d.date] || {}), ...patch }; for (const k of Object.keys(all)) if (k < todayStr()) delete all[k]; store.set('occ', all); renderWeek(); };
+    if (!locked) card.append(h('div', { class: 'occ' },
+      h('span', { class: 'lab', text: 'Nereye?' }),
+      h('div', { class: 'opts' }, OCC.map(x => h('button', { class: 'chip', type: 'button', 'aria-pressed': String((cur.o || 'gunluk') === x.id), text: x.ad, onclick: () => setOcc({ o: x.id }) })),
+        h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!!cur.walk), text: '👟 Çok yürüyeceğim', onclick: () => setOcc({ walk: !cur.walk }) }))));
+    if (locked) card.append(h('p', { class: 'worn-note', text: `✓ ${d.date === today ? 'Bugün' : 'Bu gün'} bu kombini giydin.` }));
     if (o) {
       const dis = o.dis ? tile(o.dis, 'Dış') : tile(null, c.need === 'none' ? 'Dış katmana gerek yok' : c.need === 'optional' ? 'Dış katman isteğe bağlı' : 'Uygun dış giyim yok');
       const tiles = o.tek
@@ -748,12 +875,44 @@ function renderWeek() {
       const mainTop = o.tek || o.ust;
       if (mainTop && mainTop.w < c.topT - 1) why.unshift(`Bu hava için dolabında yeterince kalın ${o.tek ? 'elbise ya da üst' : 'üst'} yok; bir kazak ya da kalın bir parça eklersen öneriler daha sıcak olur.`);
       card.append(h('details', { class: 'why' }, h('summary', { text: 'Neden bu kombin?' }), h('ul', {}, why.map(t => h('li', { text: t })))));
-      card.append(h('div', { class: 'day-foot' }, h('button', { class: 'btn ghost small', type: 'button', onclick: () => reroll(d.date), text: '↻ Başka öneri' })));
+      card.append(dayActions(d, o, acc, locked));
     } else {
       card.append(h('ul', { class: 'why' }, reasons(c).slice(0, -1).map(t => h('li', { text: t }))));
     }
     v.append(card);
   }
+}
+
+// Beğendim / Beğenmedim / Giydim düğmeleri
+function dayActions(d, o, acc, locked) {
+  const key = outfitKey(o);
+  const ids = [...o.ids, ...acc.chosen.map(a => a.id)];
+  const likes = store.get('likes', []);
+  const liked = likes.some(l => l.key === key && l.ids.join() === ids.join());
+  const isToday = d.date === todayStr();
+  const wrap = h('div', { class: 'actions' });
+  wrap.append(h('button', { class: 'act' + (liked ? ' on' : ''), type: 'button', 'aria-pressed': String(liked), onclick: () => {
+    let L = store.get('likes', []);
+    if (liked) L = L.filter(l => !(l.key === key && l.ids.join() === ids.join()));
+    else { L.unshift({ id: uid(), key, ids, date: d.date, occ: (store.get('occ', {})[d.date] || {}).o || 'gunluk' }); toast('Favori kombinlerine eklendi'); }
+    store.set('likes', L.slice(0, 60)); renderWeek();
+  } }, h('span', { text: liked ? '♥' : '♡' }), liked ? 'Favoride' : 'Beğendim'));
+  if (!locked) {
+    wrap.append(h('button', { class: 'act', type: 'button', onclick: () => {
+      if (key) { const D = store.get('dislikes', []); if (!D.includes(key)) D.push(key); store.set('dislikes', D.slice(-200)); }
+      toast('Anlaşıldı, bu eşleşmeyi bir daha önermeyeceğim'); reroll(d.date);
+    } }, h('span', { text: '✕' }), 'Beğenmedim'));
+    wrap.append(h('button', { class: 'act', type: 'button', onclick: () => reroll(d.date) }, h('span', { text: '↻' }), 'Başka öneri'));
+  }
+  if (isToday || d.date < todayStr()) {
+    wrap.append(h('button', { class: 'act' + (locked ? ' on' : ''), type: 'button', onclick: () => {
+      let W = store.get('worn', []);
+      if (locked) W = W.filter(w => w.date !== d.date);
+      else { W = W.filter(w => w.date !== d.date); W.unshift({ date: d.date, ids }); toast('Giydiklerine kaydedildi'); }
+      store.set('worn', W.slice(0, 400)); renderWeek();
+    } }, h('span', { text: '✓' }), locked ? 'Giydim (geri al)' : 'Bunu giydim'));
+  }
+  return wrap;
 }
 
 function reroll(date) {
@@ -769,20 +928,24 @@ function renderCloset() {
   const n = S.items.length;
   v.append(h('div', {}, h('p', { class: 'eyebrow', text: `${n} parça` }), h('h2', { class: 'page', text: 'Gardırobum' }),
     h('p', { class: 'sub', text: n ? 'Düzenlemek için bir parçaya dokun.' : 'Henüz parça yok. Sağ alttaki düğmeyle fotoğraf ekle.' })));
+  if (n) v.append(analysisCard());
+  const favs = favoritesStrip(); if (favs) v.append(favs);
   const filters = h('div', { class: 'filters', role: 'group', 'aria-label': 'Filtre' });
-  for (const f of [{ id: 'all', ad: 'Hepsi' }, ...SLOTS]) {
-    const cnt = f.id === 'all' ? n : S.items.filter(i => slotOf(i) === f.id).length;
+  const washN = S.items.filter(i => i.wash).length;
+  for (const f of [{ id: 'all', ad: 'Hepsi' }, ...SLOTS, ...(washN ? [{ id: 'wash', ad: '🧺 Yıkamada' }] : [])]) {
+    const cnt = f.id === 'all' ? n : f.id === 'wash' ? washN : S.items.filter(i => slotOf(i) === f.id).length;
     if (f.id === 'tek' && S.gender === 'e' && !cnt) continue;
     filters.append(h('button', { class: 'chip', type: 'button', 'aria-pressed': String(S.filter === f.id), onclick: () => { S.filter = f.id; renderCloset(); }, text: `${f.ad} ${cnt}` }));
   }
   v.append(filters);
-  const list = S.items.filter(i => S.filter === 'all' || slotOf(i) === S.filter);
+  const list = S.items.filter(i => S.filter === 'all' || (S.filter === 'wash' ? i.wash : slotOf(i) === S.filter));
   const grid = h('div', { class: 'grid' });
   for (const it of list) {
     const aks = slotOf(it) === 'aks';
     grid.append(h('button', { class: 'item', type: 'button', onclick: () => openItemSheet(it) },
       h('div', { class: `tile ${isIll(it) ? 'ill' : ''}` }, h('img', { src: imgSrc(it), alt: itemLabel(it), loading: 'lazy' }),
         it.sample ? h('span', { class: 'sample-tag', text: 'Örnek' }) : null,
+        it.wash ? h('span', { class: 'wash-tag', text: '🧺 Yıkamada' }) : null,
         h('span', { class: 'dot', style: `background:${COLOR[it.color]?.hex || '#999'}` })),
       h('span', { class: 'nm', text: CATS[it.cat].ad }),
       h('span', { class: 'tg', text: aks ? (COLOR[it.color]?.ad || '') : `${COLOR[it.color]?.ad || ''} · ${WARMTH[it.w]}${it.su ? ' · su geçirmez' : ''}` })));
@@ -790,18 +953,211 @@ function renderCloset() {
   v.append(grid);
 }
 
+// Favori kombinler (Beğendim ile kaydedilenler)
+function favoritesStrip() {
+  const byId = new Map(S.items.map(i => [i.id, i]));
+  const favs = store.get('likes', []).map(l => ({ ...l, its: l.ids.map(id => byId.get(id)).filter(Boolean) })).filter(l => l.its.length >= 2);
+  if (!favs.length) return null;
+  return h('div', { class: 'favs' },
+    h('p', { class: 'eyebrow', text: `Favori kombinlerin · ${favs.length}` }),
+    h('div', { class: 'fav-row' }, favs.slice(0, 20).map(f => h('div', { class: 'fav' },
+      h('div', { class: 'fav-imgs' }, f.its.filter(i => slotOf(i) !== 'aks').slice(0, 4).map(i => h('div', { class: `tile ${isIll(i) ? 'ill' : ''}` }, h('img', { src: imgSrc(i), alt: itemLabel(i), loading: 'lazy' })))),
+      h('span', { class: 'sub', text: `${OCC_AD[f.occ] || 'Günlük'} · ${new Date(f.date + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}` })))));
+}
+
+// Gardırop analizi: eksikler, renk dengesi, giyilmeyenler
+function analysisCard() {
+  const items = S.items.filter(i => !i.sample || true);
+  const g = S.gender || 'n';
+  const by = (f) => items.filter(f).length;
+  const out = [];
+  const wx = S.weather?.days || [];
+  const minFeel = wx.length ? Math.min(...wx.map(d => dayContext(d).feel)) : null;
+  const maxFeel = wx.length ? Math.max(...wx.map(d => dayContext(d).feel)) : null;
+  const rainyDays = wx.filter(d => dayContext(d).rainy).length;
+  const tops = by(i => ['ust'].includes(slotOf(i))), bottoms = by(i => slotOf(i) === 'alt'), dresses = by(i => slotOf(i) === 'tek');
+  const warmTops = by(i => slotOf(i) === 'ust' && i.w >= 3), thinTops = by(i => slotOf(i) === 'ust' && i.w === 1);
+  const outers = items.filter(i => slotOf(i) === 'dis');
+  const shoes = items.filter(i => slotOf(i) === 'ayak');
+  const sugg = (txt) => out.push({ t: txt, kind: 'buy' });
+  const note = (txt) => out.push({ t: txt, kind: 'info' });
+  // Bu haftanın havasına göre
+  if (minFeel != null && minFeel < 8 && warmTops < 3) sugg(`Bu hafta hissedilen sıcaklık ${Math.round(minFeel)}°'ye kadar düşüyor ama dolabında ${warmTops} kalın üst var. ${COLOR.krem.img} ya da ${COLOR.camel.img} bir kazak çok işine yarar.`);
+  if (minFeel != null && minFeel < 8 && !outers.some(o => o.w >= 3)) sugg('Soğuk günler için kalın bir dış giyimin yok: deve tüyü bir kaban ya da kapitone bir mont düşünebilirsin.');
+  if (rainyDays >= 2 && !outers.some(o => o.su)) sugg(`Bu hafta ${rainyDays} gün yağmur bekleniyor ama su geçirmez bir dış giyimin yok. ${COLOR.camel.img} bir trençkot hem yağmurda korur hem her kombine yakışır.`);
+  if (rainyDays >= 2 && !shoes.some(s => s.su)) sugg('Yağmurlu günler için su geçirmez bir bot ya da çizme eklemek ayaklarını kuru tutar.');
+  if (maxFeel != null && maxFeel >= 24 && thinTops < 3) sugg('Sıcak günler için ince üstlerin az; birkaç tişört ya da ince bluz rotasyonu kolaylaştırır.');
+  // Temel denge
+  if (tops + dresses >= 4 && bottoms <= 1 && !S.tesettur) sugg(`${tops} üstüne karşılık sadece ${bottoms} alt parçan var. Nötr bir pantolon (siyah, bej ya da lacivert) her üstle eşleşir, kombin sayını katlar.`);
+  if (shoes.length <= 1) sugg('Tek ayakkabıyla her güne uyum zor: beyaz bir sneaker ve nötr renkli bir bot ikilisi çoğu kombini taşır.');
+  if (g === 'k' && !items.some(i => CATS[i.cat].grp === 'canta')) sugg('Hiç çantan kayıtlı değil. Nötr tonda bir omuz çantası, her kombini tamamlar.');
+  if (g === 'k' && !items.some(i => CATS[i.cat].grp === 'boyun')) sugg(`Bir şal ya da eşarp, sade kombinlere renk katmanın en kolay yolu: ${COLOR.bordo.img} ya da ${COLOR.yesil.img} bir şal dene.`);
+  if (S.tesettur && items.filter(i => i.cat === 'sal').length < 3) sugg('Tesettür kombinlerinde şal her gün görünür; farklı tonlarda en az 3 şal (biri nötr, biri vurgu rengi, biri desenli) çeşitliliği artırır.');
+  // Renk dengesi
+  const cloth = items.filter(i => slotOf(i) !== 'aks');
+  if (cloth.length >= 6) {
+    const neutral = cloth.filter(i => COLOR[i.color]?.n).length / cloth.length;
+    if (neutral > 0.85) note(`Kıyafetlerinin %${Math.round(neutral * 100)}'i nötr tonlarda. Sakin ve zamansız bir dolap; bir vurgu rengi (şal, çanta ya da bluz) her kombine canlılık katar.`);
+    else if (neutral < 0.4) sugg(`Dolabında canlı renkler çoğunlukta (%${Math.round((1 - neutral) * 100)}). Birkaç nötr parça (siyah, bej, beyaz) bu renklerin birbirine yaslanacağı zemini hazırlar.`);
+  }
+  // Giyilme geçmişi
+  const worn = store.get('worn', []);
+  if (worn.length >= 3) {
+    const lastWorn = {};
+    for (const w of worn) for (const id of w.ids) if (!lastWorn[id] || w.date > lastWorn[id]) lastWorn[id] = w.date;
+    const since = worn.reduce((m, w) => w.date < m ? w.date : m, todayStr());
+    const never = cloth.filter(i => !lastWorn[i.id] && !i.sample && i.createdAt < new Date(since + 'T00:00:00').getTime());
+    if (never.length) note(`${daysBetween(since, todayStr())} gündür hiç giymediğin parçalar: ${never.slice(0, 5).map(itemLabel).join(', ')}${never.length > 5 ? '…' : ''}. Önerilerde onlara bir şans verilecek.`);
+    const cnt = {}; for (const w of worn) for (const id of w.ids) cnt[id] = (cnt[id] || 0) + 1;
+    const fav = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+    const favIt = fav && items.find(i => i.id === fav[0]);
+    if (favIt && fav[1] >= 3) note(`En sık giydiğin parça: ${itemLabel(favIt)} (${fav[1]} kez). Demek ki seni iyi hissettiriyor.`);
+  }
+  if (!out.length) note('Dolabın bu haftanın havası için dengeli görünüyor. Güzel!');
+  const buys = out.filter(o => o.kind === 'buy').length;
+  return h('details', { class: 'card analysis', open: buys ? true : null },
+    h('summary', {}, h('span', { class: 'display', text: 'Dolap analizi' }), h('span', { class: 'sub', text: buys ? `${buys} öneri` : 'her şey yolunda' })),
+    h('ul', {}, out.map(o => h('li', { class: o.kind }, o.t))));
+}
+
 function renderAll() {
   const welcome = !S.gender;
   $('#view-welcome').hidden = !welcome;
   $('#hdr').hidden = welcome; $('#tabs').hidden = welcome;
-  if (welcome) { $('#view-week').hidden = true; $('#view-closet').hidden = true; $('#fab').hidden = true; renderWelcome(); return; }
+  if (welcome) { $('#view-week').hidden = true; $('#view-closet').hidden = true; $('#view-trip').hidden = true; $('#fab').hidden = true; renderWelcome(); return; }
   $('#locName').textContent = S.loc ? S.loc.name : 'Konum seç';
-  $('#view-week').hidden = S.tab !== 'week';
-  $('#view-closet').hidden = S.tab !== 'closet';
+  for (const t of ['week', 'closet', 'trip']) { $('#view-' + t).hidden = S.tab !== t; $('#tab-' + t).setAttribute('aria-selected', String(S.tab === t)); }
   $('#fab').hidden = S.tab !== 'closet';
-  $('#tab-week').setAttribute('aria-selected', String(S.tab === 'week'));
-  $('#tab-closet').setAttribute('aria-selected', String(S.tab === 'closet'));
-  if (S.tab === 'week') renderWeek(); else renderCloset();
+  if (S.tab === 'week') renderWeek(); else if (S.tab === 'closet') renderCloset(); else renderTrip();
+}
+
+// ---------- Seyahat bavulu ----------
+async function fetchRange(loc, start, end) {
+  const u = new URL('https://api.open-meteo.com/v1/forecast');
+  u.search = new URLSearchParams({
+    latitude: loc.lat, longitude: loc.lon, timezone: 'auto', wind_speed_unit: 'kmh', start_date: start, end_date: end,
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,precipitation_sum,snowfall_sum,wind_speed_10m_max',
+  });
+  const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const d = (await r.json()).daily;
+  return d.time.map((t, i) => ({
+    date: t, code: d.weather_code[i], tmax: d.temperature_2m_max[i], tmin: d.temperature_2m_min[i],
+    amax: d.apparent_temperature_max[i], amin: d.apparent_temperature_min[i],
+    pop: d.precipitation_probability_max[i] ?? 0, rain: d.precipitation_sum[i] ?? 0, snow: d.snowfall_sum[i] ?? 0, wind: d.wind_speed_10m_max[i] ?? 0,
+  }));
+}
+
+function renderTrip() {
+  const v = $('#view-trip'); v.replaceChildren();
+  const trip = store.get('trip', null);
+  v.append(h('div', {}, h('p', { class: 'eyebrow', text: 'Seyahat' }), h('h2', { class: 'page', text: 'Bavulum' })));
+  if (!trip || !trip.days || trip.end < todayStr()) { v.append(tripForm()); return; }
+  if (!S.tripDays || S.tripKey !== trip.key) {
+    v.append(h('div', { class: 'skeleton' }));
+    fetchRange(trip.loc, trip.start, trip.end).then(ds => { S.tripDays = ds; S.tripKey = trip.key; renderTrip(); })
+      .catch(() => { v.replaceChildren(h('div', { class: 'card notice' }, h('p', { class: 'err', text: 'Seyahat hava tahmini alınamadı. İnternet bağlantını kontrol et.' }), h('button', { class: 'btn', type: 'button', onclick: renderTrip, text: 'Tekrar dene' }))); });
+    return;
+  }
+  const days = S.tripDays;
+  const plan = planWeek(days, S.items, S.gender || 'n', { pack: true, occ: trip.occ, walk: trip.walk, seedKey: 'tripSeeds' });
+  const fmt = (s) => new Date(s + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+  const ctxs = plan.map(p => p.c);
+  const lo = Math.round(Math.min(...days.map(d => d.tmin))), hi = Math.round(Math.max(...days.map(d => d.tmax)));
+  const rainy = ctxs.filter(c => c.rainy).length, sunnyWarm = ctxs.some(c => c.sunny && c.feel >= 20);
+  v.append(h('section', { class: 'card trip-head' },
+    h('div', { class: 'day-head' },
+      h('span', { class: 'day-name', text: trip.loc.name }),
+      h('span', { class: 'day-date', text: `${fmt(trip.start)} – ${fmt(trip.end)} · ${days.length} gün · ${OCC_AD[trip.occ] || 'Günlük'}` }),
+      h('div', { class: 'day-temp' }, h('b', { text: `${hi}°` }), h('small', { text: `en düşük ${lo}° · ${rainy ? rainy + ' gün yağışlı' : 'yağış yok'}` }))),
+    h('div', { class: 'strip mini' }, days.map(d => h('div', { class: 'daybtn' },
+      h('span', { class: 'dn', text: new Date(d.date + 'T12:00:00').toLocaleDateString('tr-TR', { weekday: 'short' }) }),
+      h('span', { class: 'di', text: WX(d.code)[0] }), h('span', { class: 'dt', text: `${Math.round(d.tmax)}°` }))))));
+
+  // Valize girecek parçalar (tekrar kullanılanlar bir kez)
+  const count = new Map();
+  for (const p of plan) if (p.o) for (const it of [p.o.ust, p.o.alt, p.o.tek, p.o.dis, p.o.ayak, ...p.acc.chosen].filter(Boolean)) count.set(it.id, { it, n: (count.get(it.id)?.n || 0) + 1 });
+  const checked = trip.checked || {};
+  const toggle = (k) => { const t = store.get('trip', {}); t.checked = t.checked || {}; t.checked[k] = !t.checked[k]; store.set('trip', t); renderTrip(); };
+  const groups = SLOTS.map(sl => ({ sl, its: [...count.values()].filter(x => slotOf(x.it) === sl.id) })).filter(g => g.its.length);
+  const total = [...count.values()].length;
+  const done = [...count.values()].filter(x => checked[x.it.id]).length;
+  const pack = h('section', { class: 'card pack' }, h('div', { class: 'pack-head' }, h('h3', { class: 'display', text: 'Valize koy' }), h('span', { class: 'sub', text: `${done}/${total} parça hazır` })));
+  for (const g of groups) {
+    pack.append(h('div', { class: 'group-lab', text: g.sl.ad }));
+    for (const { it, n } of g.its) {
+      pack.append(h('label', { class: 'pack-item' + (checked[it.id] ? ' done' : '') },
+        h('input', { type: 'checkbox', checked: checked[it.id] ? true : null, onchange: () => toggle(it.id) }),
+        h('div', { class: `tile ${isIll(it) ? 'ill' : ''}` }, h('img', { src: imgSrc(it), alt: '', loading: 'lazy' })),
+        h('span', {}, itemLabel(it), h('small', { text: n > 1 ? ` · ${n} gün giyilecek` : '' }))));
+    }
+  }
+  // Kıyafet dışı hatırlatmalar
+  const extras = [`İç çamaşırı × ${days.length + 1}`, `Çorap × ${days.length + 1}`, 'Pijama'];
+  if (rainy) extras.push('Katlanır şemsiye');
+  if (sunnyWarm) extras.push('Güneş kremi');
+  if (ctxs.some(c => c.feel < 8)) extras.push('Eldiven');
+  if (S.tesettur) extras.push('Bone ve yedek şal iğneleri');
+  if (trip.occ === 'davet') extras.push('Kırışmasın diye elbise için bir askılık kılıf');
+  if (trip.walk) extras.push('Yara bandı (yeni ayakkabıya karşı)');
+  pack.append(h('div', { class: 'group-lab', text: 'Unutma' }));
+  for (const e of extras) { const k = 'x:' + e; pack.append(h('label', { class: 'pack-item text' + (checked[k] ? ' done' : '') }, h('input', { type: 'checkbox', checked: checked[k] ? true : null, onchange: () => toggle(k) }), h('span', { text: e }))); }
+  const ideas = [...new Set(plan.flatMap(p => p.acc ? p.acc.ideas : []))];
+  if (ideas.length) pack.append(h('div', { class: 'suggest' }, h('span', { class: 'lab', text: 'Dolabında yoksa, şu yakışır' }), h('ul', {}, ideas.slice(0, 4).map(t => h('li', { text: cap(t) })))));
+  v.append(pack);
+
+  // Gün gün plan
+  const daysBox = h('section', { class: 'card' }, h('h3', { class: 'display', text: 'Gün gün' }));
+  for (const p of plan) {
+    const pieces = p.o ? [p.o.tek || p.o.ust, p.o.alt, p.o.dis, p.o.ayak].filter(Boolean) : [];
+    daysBox.append(h('div', { class: 'trip-day' },
+      h('div', {}, h('b', { text: new Date(p.d.date + 'T12:00:00').toLocaleDateString('tr-TR', { weekday: 'long' }) }), h('span', { class: 'sub', text: ` · ${WX(p.d.code)[0]} ${Math.round(p.d.tmax)}°/${Math.round(p.d.tmin)}°` })),
+      h('div', { class: 'fav-imgs' }, pieces.map(i => h('div', { class: `tile ${isIll(i) ? 'ill' : ''}` }, h('img', { src: imgSrc(i), alt: itemLabel(i), loading: 'lazy' })))),
+      h('span', { class: 'sub', text: pieces.map(itemLabel).join(' · ') || 'Dolabında yeterli parça yok' })));
+  }
+  v.append(daysBox);
+  v.append(h('div', { class: 'row' },
+    h('button', { class: 'btn ghost small', type: 'button', onclick: () => { const s = store.get('tripSeeds', {}); for (const d of days) s[d.date] = (s[d.date] || 0) + 1; store.set('tripSeeds', s); renderTrip(); }, text: '↻ Başka bir bavul öner' }),
+    h('button', { class: 'btn ghost small', type: 'button', onclick: () => { store.set('trip', null); S.tripDays = null; renderTrip(); }, text: 'Yeni seyahat' })));
+}
+
+function tripForm() {
+  const st = { loc: null, start: todayStr(), days: 3, occ: 'gunluk', walk: true };
+  const box = h('section', { class: 'card notice' });
+  const input = h('input', { type: 'search', id: 'tripCity', placeholder: 'Nereye gidiyorsun? Örn. İzmir, Roma', 'aria-label': 'Seyahat şehri', enterkeyhint: 'search' });
+  const results = h('div', { class: 'results' });
+  const chosen = h('p', { class: 'sub', hidden: true });
+  const errEl = h('p', { class: 'err', hidden: true });
+  let t;
+  input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(async () => {
+    const q = input.value.trim(); if (q.length < 2) return;
+    try { const list = await searchCity(q); results.replaceChildren(...list.map(x => h('button', { type: 'button', onclick: () => { st.loc = { lat: x.lat, lon: x.lon, name: x.name }; chosen.hidden = false; chosen.textContent = `✓ ${x.name}, ${x.detail}`; results.replaceChildren(); input.value = x.name; } }, h('b', { text: x.name }), h('div', { class: 'sub', text: x.detail })))); }
+    catch { errEl.hidden = false; errEl.textContent = 'Arama yapılamadı.'; }
+  }, 400); });
+  const date = h('input', { type: 'date', id: 'tripDate', value: st.start, min: todayStr(), max: addDays(todayStr(), 13), class: 'date-in' });
+  date.addEventListener('change', () => { st.start = date.value; });
+  const dayChips = h('div', { class: 'opts' });
+  const drawDays = () => dayChips.replaceChildren(...[1, 2, 3, 4, 5, 6, 7].map(n => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(st.days === n), text: `${n} gün`, onclick: () => { st.days = n; drawDays(); } })));
+  drawDays();
+  const occChips = h('div', { class: 'opts' });
+  const drawOcc = () => occChips.replaceChildren(...OCC.map(x => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(st.occ === x.id), text: x.ad, onclick: () => { st.occ = x.id; drawOcc(); } })),
+    h('button', { class: 'chip', type: 'button', 'aria-pressed': String(st.walk), text: '👟 Çok yürüyeceğim', onclick: () => { st.walk = !st.walk; drawOcc(); } }));
+  drawOcc();
+  box.append(
+    h('p', {}, h('b', { text: 'Seyahate mi çıkıyorsun?' }), ' Gideceğin yerin hava tahminine göre gün gün kombin ve en az parçayla bir valiz listesi hazırlayayım.'),
+    h('div', { class: 'field' }, h('span', { class: 'lab', text: 'Nereye' }), input, results, chosen),
+    h('div', { class: 'field' }, h('span', { class: 'lab', text: 'Ne zaman' }), date, h('span', { class: 'sub', text: 'Hava tahmini en fazla iki hafta sonrasına kadar biliniyor.' })),
+    h('div', { class: 'field' }, h('span', { class: 'lab', text: 'Kaç gün' }), dayChips),
+    h('div', { class: 'field' }, h('span', { class: 'lab', text: 'Ağırlıklı ortam' }), occChips),
+    errEl,
+    h('button', { class: 'btn', type: 'button', text: 'Bavulu hazırla', onclick: () => {
+      if (!st.loc) { errEl.hidden = false; errEl.textContent = 'Önce gideceğin şehri seç.'; return; }
+      if (!st.start || st.start < todayStr()) st.start = todayStr();
+      let end = addDays(st.start, st.days - 1);
+      const max = addDays(todayStr(), 15); if (end > max) end = max;
+      store.set('trip', { key: uid(), loc: st.loc, start: st.start, end, days: st.days, occ: st.occ, walk: st.walk, checked: {} });
+      S.tripDays = null; renderTrip();
+    } }));
+  return box;
 }
 
 // ---------- Alt sayfalar ----------
@@ -898,7 +1254,7 @@ function openItemSheet(existing) {
     if (!st.cat) { errEl.hidden = false; errEl.textContent = 'Parçanın türünü seç.'; return; }
     if (!st.color) { errEl.hidden = false; errEl.textContent = 'Bir renk seç.'; return; }
     if (!st.photo && !existing?.sample) { errEl.hidden = false; errEl.textContent = 'Bir fotoğraf çek ya da seç.'; return; }
-    const item = { id: existing?.id || uid(), cat: st.cat, color: st.color, w: st.w, su: !!st.su, photo: st.photo || null, sample: !st.photo, createdAt: existing?.createdAt || Date.now() };
+    const item = { id: existing?.id || uid(), cat: st.cat, color: st.color, w: st.w, su: !!st.su, wash: !!st.wash, photo: st.photo || null, sample: !st.photo, createdAt: existing?.createdAt || Date.now() };
     try { await DB.put(item); } catch { errEl.hidden = false; errEl.textContent = 'Kaydedilemedi. Telefonda yer kalmamış olabilir.'; return; }
     await refreshItems(); closeSheet(); renderAll(); toast(existing ? 'Kaydedildi' : 'Gardıroba eklendi');
   } });
@@ -915,8 +1271,22 @@ function openItemSheet(existing) {
     h('div', { class: 'photo-pick' }, phBox, h('div', { class: 'field' },
       h('span', { class: 'sub', text: 'Parçayı düz, sade bir zemine ser ve gün ışığında tam karşıdan çek. Telefon kamera ya da galeri seçeneği sunar.' }),
       h('span', { class: 'btn ghost file-btn' }, st.photo ? 'Fotoğrafı değiştir' : 'Fotoğraf çek / seç', fileIn), busy)),
-    catBox, colorBox, wBox, suBox, errEl, actions,
+    catBox, colorBox, wBox, suBox, washRow(st, existing), errEl, actions,
   ]);
+}
+
+// Yıkamada işareti ve son giyilme bilgisi
+function washRow(st, existing) {
+  const cb = h('input', { type: 'checkbox', id: 'washInput' }); cb.checked = !!st.wash;
+  cb.addEventListener('change', () => { st.wash = cb.checked; });
+  const box = h('div', { class: 'field' },
+    h('span', { class: 'lab', text: 'Durum' }),
+    h('label', { class: 'toggle', for: 'washInput' }, cb, '🧺 Yıkamada (temizlenene kadar önerilmesin)'));
+  if (existing) {
+    const w = store.get('worn', []).filter(x => x.ids.includes(existing.id));
+    box.append(h('span', { class: 'sub', text: w.length ? `${w.length} kez giydin · son: ${new Date(w.reduce((m, x) => x.date > m ? x.date : m, '0') + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}` : 'Henüz "Bunu giydim" ile kaydedilmedi.' }));
+  }
+  return box;
 }
 
 function openSettingsSheet() {
@@ -928,6 +1298,13 @@ function openSettingsSheet() {
     h('h3', { text: 'Ayarlar' }),
     h('div', { class: 'field' }, h('span', { class: 'lab', text: 'Öneriler ve görünüm' }), gBox,
       h('span', { class: 'sub', text: 'Renkler, kıyafet türleri ve aksesuar önerileri buna göre değişir.' })),
+    (() => {
+      const cb = h('input', { type: 'checkbox', id: 'tstInput' }); cb.checked = !!S.tesettur;
+      cb.addEventListener('change', () => { S.tesettur = cb.checked; store.set('tesettur', cb.checked); renderAll(); toast(cb.checked ? 'Tesettür önerileri açıldı' : 'Tesettür önerileri kapatıldı'); });
+      return h('div', { class: 'field' }, h('span', { class: 'lab', text: 'Tesettür' }),
+        h('label', { class: 'toggle', for: 'tstInput' }, cb, 'Tesettüre uygun öneriler'),
+        h('span', { class: 'sub', text: 'Açıkken tunik, pardösü ve broş eklenir; şal her gün başörtüsü olarak önerilir, şort ve kısa kollu tek parçalar geri planda kalır.' }));
+    })(),
     h('div', { class: 'field' }, h('span', { class: 'lab', text: 'Konum' }),
       h('div', { class: 'row' }, h('span', { text: S.loc ? S.loc.name : 'Seçilmedi' }), h('button', { class: 'btn ghost small', type: 'button', onclick: openLocationSheet, text: 'Değiştir' }))),
   ];
@@ -981,6 +1358,7 @@ async function setLocation(loc) {
 // ---------- Başlat ----------
 $('#tab-week').addEventListener('click', () => { S.tab = 'week'; renderAll(); window.scrollTo(0, 0); });
 $('#tab-closet').addEventListener('click', () => { S.tab = 'closet'; renderAll(); window.scrollTo(0, 0); });
+$('#tab-trip').addEventListener('click', () => { S.tab = 'trip'; renderAll(); window.scrollTo(0, 0); });
 $('#fab').addEventListener('click', () => openItemSheet());
 $('#locBtn').addEventListener('click', openLocationSheet);
 $('#setBtn').addEventListener('click', openSettingsSheet);
