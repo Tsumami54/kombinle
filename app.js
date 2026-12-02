@@ -184,8 +184,8 @@ const DB = (() => {
 })();
 
 // ---------- Görseller ----------
-function imgSrc(it) { return it.sample || !it.photo ? KombinleIllus.illus(it.cat, COLOR[it.color]?.hex || '#999999') : it.photo; }
-const isIll = (it) => it.sample || !it.photo;
+function imgSrc(it) { return it.photo || KombinleIllus.illus(it.cat, COLOR[it.color]?.hex || '#999999'); }
+const isIll = (it) => !it.photo;
 
 // ---------- Renk tespiti ----------
 function hexToRgb(hx) { const n = parseInt(hx.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
@@ -274,28 +274,52 @@ async function processPhoto(file) {
 }
 
 // ---------- Örnek gardıroplar ----------
+// [tür, renk, kalınlık, Unsplash fotoğraf no] — fotoğraflar Unsplash'tan (ücretsiz kullanım lisansı)
 const SAMPLES = {
   k: [
-    ['bluz', 'beyaz', 1], ['bluz', 'pudra', 1], ['tisort', 'siyah', 1], ['gomlek', 'mavi', 2], ['kazak', 'bordo', 3], ['kazak', 'krem', 3],
-    ['hirka', 'bej', 1], ['ceket', 'siyah', 2], ['trenc', 'camel', 2], ['kaban', 'gri', 3],
-    ['kot', 'kot', 2], ['pantolon', 'siyah', 2], ['etek', 'kahve', 2], ['elbise', 'lacivert', 1], ['elbise', 'bordo', 2],
-    ['spor', 'beyaz', 2], ['babet', 'bej', 1], ['topuklu', 'siyah', 1], ['cizme', 'kahve', 3],
-    ['canta', 'camel', 0], ['capraz', 'siyah', 0], ['sal', 'bordo', 0], ['sal', 'krem', 0], ['kolye', 'altin', 0], ['kupe', 'altin', 0], ['gozluk', 'siyah', 0], ['bere', 'krem', 0],
+    ['bluz', 'beyaz', 1, '1621773881532-fe65715b5137'], ['bluz', 'kirmizi', 1, '1761117228880-df2425bd70da'], ['tisort', 'siyah', 1, '1654570818480-54524bf0186b'],
+    ['gomlek', 'mavi', 2, '1603252110971-b8a57087be18'], ['kazak', 'krem', 3, '1631541911232-72bc7448820a'], ['kazak', 'lacivert', 3, '1771477126784-19e5372cea62'],
+    ['hirka', 'bej', 1, '1683315565563-f72590773805'], ['ceket', 'bordo', 2, '1667284152861-36e03571486a'], ['trenc', 'bej', 2, '1633821879282-0c4e91f96232'],
+    ['kaban', 'gri', 3, '1722858958066-97deb3471c89'], ['mont', 'beyaz', 3, '1706765779494-2705542ebe74'], ['yagmurluk', 'siyah', 1, '1611308725032-74f0a551d018'],
+    ['kot', 'kot', 2, '1714143136372-ddaf8b606da7'], ['pantolon', 'bej', 2, '1789110853687-71692f0e86be'], ['etek', 'gri', 2, '1684685833969-64a080d71aaf'],
+    ['etek', 'krem', 1, '1754639544919-ea4d1cff7dce'], ['elbise', 'siyah', 1, '1519554318711-aaf73ece6ff9'], ['elbise', 'beyaz', 1, '1540459920617-415d62f1f76b'],
+    ['spor', 'beyaz', 2, '1608229751021-ed4bd8677753'], ['babet', 'sari', 1, '1775297832774-9eb647970c68'], ['topuklu', 'siyah', 1, '1596702874230-b5706dfb5bc7'],
+    ['cizme', 'siyah', 3, '1763661300203-aa3e2702f510'],
+    ['canta', 'camel', 0, '1600857062241-98e5dba7f214'], ['canta', 'siyah', 0, '1614179689702-355944cd0918'], ['capraz', 'siyah', 0, '1620786514669-06e2340fce71'],
+    ['sal', 'sari', 0, '1623832101940-647285e32a58'], ['kolye', 'altin', 0, '1786052337650-9e1c0dd01f5e'], ['kupe', 'altin', 0, '1779238226196-9ff713a9e4f6'],
+    ['gozluk', 'siyah', 0, '1572635196237-14b3f281503f'], ['bere', 'sari', 0, '1576529598261-96e376f6aabb'],
   ],
   e: [
-    ['tisort', 'beyaz', 1], ['polo', 'lacivert', 1], ['gomlek', 'mavi', 2], ['gomlek', 'beyaz', 2], ['sweat', 'gri', 2], ['kazak', 'bordo', 3], ['kazak', 'lacivert', 3],
-    ['ceket', 'gri', 2], ['mont', 'siyah', 3], ['kaban', 'camel', 3], ['yagmurluk', 'haki', 1],
-    ['kot', 'kot', 2], ['pantolon', 'bej', 2], ['pantolon', 'siyah', 3], ['sort', 'lacivert', 1],
-    ['spor', 'beyaz', 2], ['loafer', 'kahve', 2], ['bot', 'kahve', 3],
-    ['saat', 'kahve', 0], ['kemer', 'kahve', 0], ['atki', 'gri', 0], ['bere', 'lacivert', 0], ['sirt', 'siyah', 0], ['gozluk', 'siyah', 0],
+    ['tisort', 'beyaz', 1, '1581655353564-df123a1eb820'], ['tisort', 'lacivert', 1, '1666358070734-b9d6590278c9'], ['polo', 'siyah', 1, '1625910513413-c23b8bb81cba'],
+    ['gomlek', 'mavi', 2, '1603252110971-b8a57087be18'], ['sweat', 'gri', 2, '1554568218-ffd1e72a2151'], ['kazak', 'lacivert', 3, '1782226739532-73cbe6cfb204'],
+    ['kazak', 'kot', 3, '1714023498720-ccb2fdaa6a7d'], ['ceket', 'kot', 2, '1611312449408-fcece27cdbb7'], ['ceket', 'siyah', 2, '1598808503746-f34c53b9323e'],
+    ['kaban', 'gri', 3, '1722858958066-97deb3471c89'], ['mont', 'siyah', 3, '1769689387719-f11faac08cbe'], ['yagmurluk', 'siyah', 1, '1611308725032-74f0a551d018'],
+    ['kot', 'kot', 2, '1714143136372-ddaf8b606da7'], ['pantolon', 'bej', 2, '1473966968600-fa801b869a1a'], ['pantolon', 'siyah', 2, '1694447814836-c93ab70f7398'],
+    ['sort', 'kot', 1, '1591195853828-11db59a44f6b'],
+    ['spor', 'beyaz', 2, '1608229751021-ed4bd8677753'], ['loafer', 'kahve', 2, '1616406432452-07bc5938759d'], ['bot', 'kahve', 3, '1608256246200-53e635b5b65f'],
+    ['saat', 'kahve', 0, '1542496658-e33a6d0d50f6'], ['kemer', 'kahve', 0, '1664286074176-5206ee5dc878'], ['atki', 'kirmizi', 0, '1485527691629-8e370684924c'],
+    ['bere', 'siyah', 0, '1618354691792-d1d42acfd860'], ['sirt', 'beyaz', 0, '1596273501899-336404ed1701'], ['gozluk', 'siyah', 0, '1572635196237-14b3f281503f'],
   ],
 };
-SAMPLES.n = [...SAMPLES.e.filter(([c]) => !CATS[c].g), ['bluz', 'beyaz', 1], ['etek', 'kahve', 2], ['elbise', 'lacivert', 1], ['canta', 'camel', 0], ['sal', 'bordo', 0], ['kolye', 'altin', 0]];
-async function loadSamples() {
-  let n = 0;
-  for (const [cat, color, w] of SAMPLES[S.gender] || SAMPLES.n) {
-    await DB.put({ id: 'ornek-' + uid(), cat, color, w: w || 2, su: !!CATS[cat].su, photo: null, sample: true, createdAt: Date.now() + n++ });
-  }
+SAMPLES.n = [...SAMPLES.e.filter(([c]) => !CATS[c].g), ...SAMPLES.k.filter(([c]) => ['bluz', 'etek', 'elbise', 'canta', 'sal', 'kolye'].includes(c)).slice(0, 7)];
+// Örnek gardırobu gerçek fotoğraflarla yükle; internet yoksa çizimle devam et
+async function loadSamples(onProgress) {
+  const list = SAMPLES[S.gender] || SAMPLES.n;
+  const t0 = Date.now(); let done = 0;
+  const one = async ([cat, color, w, pid], i) => {
+    let photo = null;
+    if (pid) {
+      try {
+        const r = await fetch(`https://images.unsplash.com/photo-${pid}?w=720&q=75&fm=jpg&fit=max`);
+        if (r.ok) photo = (await processPhoto(await r.blob())).photo;
+      } catch {}
+    }
+    await DB.put({ id: 'ornek-' + uid(), cat, color, w: w || 2, su: !!CATS[cat].su, photo, sample: true, createdAt: t0 + i });
+    done++; if (onProgress) onProgress(done, list.length);
+  };
+  // Aynı anda 4 fotoğraf indir
+  let next = 0;
+  await Promise.all(Array.from({ length: 4 }, async () => { while (next < list.length) { const i = next++; await one(list[i], i); } }));
 }
 
 // ---------- Hava durumu ----------
@@ -814,7 +838,12 @@ function renderWeek() {
       h('p', {}, h('b', { text: 'Gardırobun henüz boş.' }), ' Kıyafetlerinin fotoğraflarını ekledikçe öneriler senin dolabından gelir. Hemen denemek istersen hazır bir örnek gardırop yükleyebilirsin.'),
       h('div', { class: 'row' },
         h('button', { class: 'btn', type: 'button', onclick: () => openItemSheet(), text: 'İlk parçayı ekle' }),
-        h('button', { class: 'btn ghost', type: 'button', onclick: async () => { await loadSamples(); await refreshItems(); renderAll(); toast('Örnek gardırop yüklendi'); }, text: 'Örnek gardırop yükle' }))));
+        h('button', { class: 'btn ghost', type: 'button', onclick: async (e) => {
+          const b = e.currentTarget; b.disabled = true;
+          await loadSamples((d, n) => { b.textContent = `Fotoğraflar indiriliyor… ${d}/${n}`; });
+          await refreshItems(); renderAll(); toast('Örnek gardırop yüklendi');
+        }, text: 'Örnek gardırop yükle' })),
+      h('p', { class: 'sub', text: 'Örnek gardıropta gerçek kıyafet fotoğrafları kullanılır (Unsplash, ücretsiz lisans). Yaklaşık 3 MB indirilir.' })));
   }
   if (S.weather.stale) v.append(h('p', { class: 'sub', text: 'Çevrimdışısın: son alınan hava tahmini gösteriliyor.' }));
 
@@ -951,6 +980,7 @@ function renderCloset() {
       h('span', { class: 'tg', text: aks ? (COLOR[it.color]?.ad || '') : `${COLOR[it.color]?.ad || ''} · ${WARMTH[it.w]}${it.su ? ' · su geçirmez' : ''}` })));
   }
   v.append(grid);
+  if (S.items.some(i => i.sample && i.photo)) v.append(h('p', { class: 'sub' }, 'Örnek parçaların fotoğrafları ', h('a', { href: 'https://unsplash.com/license', target: '_blank', rel: 'noopener', text: 'Unsplash' }), ' fotoğrafçılarına aittir.'));
 }
 
 // Favori kombinler (Beğendim ile kaydedilenler)
@@ -1254,7 +1284,7 @@ function openItemSheet(existing) {
     if (!st.cat) { errEl.hidden = false; errEl.textContent = 'Parçanın türünü seç.'; return; }
     if (!st.color) { errEl.hidden = false; errEl.textContent = 'Bir renk seç.'; return; }
     if (!st.photo && !existing?.sample) { errEl.hidden = false; errEl.textContent = 'Bir fotoğraf çek ya da seç.'; return; }
-    const item = { id: existing?.id || uid(), cat: st.cat, color: st.color, w: st.w, su: !!st.su, wash: !!st.wash, photo: st.photo || null, sample: !st.photo, createdAt: existing?.createdAt || Date.now() };
+    const item = { id: existing?.id || uid(), cat: st.cat, color: st.color, w: st.w, su: !!st.su, wash: !!st.wash, photo: st.photo || null, sample: !!existing?.sample && st.photo === existing.photo, createdAt: existing?.createdAt || Date.now() };
     try { await DB.put(item); } catch { errEl.hidden = false; errEl.textContent = 'Kaydedilemedi. Telefonda yer kalmamış olabilir.'; return; }
     await refreshItems(); closeSheet(); renderAll(); toast(existing ? 'Kaydedildi' : 'Gardıroba eklendi');
   } });
@@ -1315,7 +1345,13 @@ function openSettingsSheet() {
         if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Emin misin? Örnekleri sil'; return; }
         for (const it of S.items.filter(i => i.sample)) await DB.del(it.id);
         await refreshItems(); closeSheet(); renderAll(); toast('Örnek parçalar silindi');
-      }, text: 'Örnek parçaları sil' }))));
+      }, text: 'Örnek parçaları sil' }),
+      h('button', { class: 'btn ghost small', type: 'button', onclick: async (e) => {
+        const b = e.currentTarget; b.disabled = true;
+        for (const it of S.items.filter(i => i.sample)) await DB.del(it.id);
+        await loadSamples((d, n) => { b.textContent = `İndiriliyor… ${d}/${n}`; });
+        await refreshItems(); closeSheet(); renderAll(); toast('Örnek gardırop gerçek fotoğraflarla yenilendi');
+      }, text: 'Gerçek fotoğraflarla yenile' }))));
   }
   parts.push(h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: closeSheet, text: 'Tamam' })));
   openSheet(parts);
