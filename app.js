@@ -125,6 +125,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('kombinle.' + k, JSON.stringify(v)); } catch {} },
 };
 function toast(msg) {
+  document.querySelectorAll('.toast').forEach(x => x.remove());
   const t = h('div', { class: 'toast', role: 'status', text: msg });
   document.body.append(t);
   setTimeout(() => t.remove(), 2600);
@@ -277,11 +278,11 @@ async function processPhoto(file) {
 // [tür, renk, kalınlık, Unsplash fotoğraf no] — fotoğraflar Unsplash'tan (ücretsiz kullanım lisansı)
 const SAMPLES = {
   k: [
-    ['bluz', 'beyaz', 1, '1621773881532-fe65715b5137'], ['bluz', 'kirmizi', 1, '1761117228880-df2425bd70da'], ['tisort', 'siyah', 1, '1654570818480-54524bf0186b'],
-    ['gomlek', 'mavi', 2, '1603252110971-b8a57087be18'], ['kazak', 'krem', 3, '1631541911232-72bc7448820a'], ['kazak', 'lacivert', 3, '1771477126784-19e5372cea62'],
-    ['hirka', 'bej', 1, '1683315565563-f72590773805'], ['ceket', 'bordo', 2, '1667284152861-36e03571486a'], ['trenc', 'bej', 2, '1633821879282-0c4e91f96232'],
+    ['bluz', 'beyaz', 1, '1609505848912-b7c3b8b4beda'], ['bluz', 'kirmizi', 1, '1761117228880-df2425bd70da'], ['tisort', 'beyaz', 1, '1618677603286-0ec56cb6e1b5'],
+    ['gomlek', 'mavi', 2, '1589810635657-232948472d98'], ['kazak', 'krem', 3, '1631541911232-72bc7448820a'], ['kazak', 'lacivert', 3, '1771477126784-19e5372cea62'],
+    ['hirka', 'bej', 1, '1683315565563-f72590773805'], ['ceket', 'bej', 2, '1590873802674-55bb8f947bc5'], ['trenc', 'bej', 2, '1633821879282-0c4e91f96232'],
     ['kaban', 'gri', 3, '1722858958066-97deb3471c89'], ['mont', 'beyaz', 3, '1706765779494-2705542ebe74'], ['yagmurluk', 'siyah', 1, '1611308725032-74f0a551d018'],
-    ['kot', 'kot', 2, '1714143136372-ddaf8b606da7'], ['pantolon', 'bej', 2, '1789110853687-71692f0e86be'], ['etek', 'gri', 2, '1684685833969-64a080d71aaf'],
+    ['kot', 'kot', 2, '1584642520442-5c5fbe4e7427'], ['pantolon', 'bej', 2, '1789110853687-71692f0e86be'], ['etek', 'gri', 2, '1684685833969-64a080d71aaf'],
     ['etek', 'krem', 1, '1754639544919-ea4d1cff7dce'], ['elbise', 'siyah', 1, '1519554318711-aaf73ece6ff9'], ['elbise', 'beyaz', 1, '1540459920617-415d62f1f76b'],
     ['spor', 'beyaz', 2, '1608229751021-ed4bd8677753'], ['babet', 'sari', 1, '1775297832774-9eb647970c68'], ['topuklu', 'siyah', 1, '1596702874230-b5706dfb5bc7'],
     ['cizme', 'siyah', 3, '1763661300203-aa3e2702f510'],
@@ -295,13 +296,28 @@ const SAMPLES = {
     ['kazak', 'kot', 3, '1714023498720-ccb2fdaa6a7d'], ['ceket', 'kot', 2, '1611312449408-fcece27cdbb7'], ['ceket', 'siyah', 2, '1598808503746-f34c53b9323e'],
     ['kaban', 'gri', 3, '1722858958066-97deb3471c89'], ['mont', 'siyah', 3, '1769689387719-f11faac08cbe'], ['yagmurluk', 'siyah', 1, '1611308725032-74f0a551d018'],
     ['kot', 'kot', 2, '1714143136372-ddaf8b606da7'], ['pantolon', 'bej', 2, '1473966968600-fa801b869a1a'], ['pantolon', 'siyah', 2, '1694447814836-c93ab70f7398'],
-    ['sort', 'kot', 1, '1591195853828-11db59a44f6b'],
+    ['sort', 'haki', 1, '1740512922260-543b1b83c986'],
     ['spor', 'beyaz', 2, '1608229751021-ed4bd8677753'], ['loafer', 'kahve', 2, '1616406432452-07bc5938759d'], ['bot', 'kahve', 3, '1608256246200-53e635b5b65f'],
-    ['saat', 'kahve', 0, '1542496658-e33a6d0d50f6'], ['kemer', 'kahve', 0, '1664286074176-5206ee5dc878'], ['atki', 'kirmizi', 0, '1485527691629-8e370684924c'],
+    ['saat', 'kahve', 0, '1542496658-e33a6d0d50f6'], ['kemer', 'kahve', 0, '1664286074176-5206ee5dc878'], ['atki', 'haki', 0, '1728034261956-2aaab983c2ea'],
     ['bere', 'siyah', 0, '1618354691792-d1d42acfd860'], ['sirt', 'beyaz', 0, '1596273501899-336404ed1701'], ['gozluk', 'siyah', 0, '1572635196237-14b3f281503f'],
   ],
 };
 SAMPLES.n = [...SAMPLES.e.filter(([c]) => !CATS[c].g), ...SAMPLES.k.filter(([c]) => ['bluz', 'etek', 'elbise', 'canta', 'sal', 'kolye'].includes(c)).slice(0, 7)];
+// Cinsiyet değişince başka cinsiyetin örnek parçalarını yenisiyle değiştir (kendi parçalarına dokunma)
+let syncing = false;
+async function syncSamplesToGender() {
+  const g = S.gender || 'n';
+  const wrong = S.items.filter(i => i.sample && i.sg !== g);
+  if (!wrong.length || syncing) return;
+  syncing = true;
+  toast('Örnek gardırop yeni seçimine göre yenileniyor…');
+  try {
+    for (const it of wrong) await DB.del(it.id);
+    await loadSamples();
+    await refreshItems(); renderAll();
+    toast('Örnek gardırop yenilendi');
+  } finally { syncing = false; }
+}
 // Örnek gardırobu gerçek fotoğraflarla yükle; internet yoksa çizimle devam et
 async function loadSamples(onProgress) {
   const list = SAMPLES[S.gender] || SAMPLES.n;
@@ -314,7 +330,7 @@ async function loadSamples(onProgress) {
         if (r.ok) photo = (await processPhoto(await r.blob())).photo;
       } catch {}
     }
-    await DB.put({ id: 'ornek-' + uid(), cat, color, w: w || 2, su: !!CATS[cat].su, photo, sample: true, createdAt: t0 + i });
+    await DB.put({ id: 'ornek-' + uid(), cat, color, w: w || 2, su: !!CATS[cat].su, photo, sample: true, sg: S.gender || 'n', createdAt: t0 + i });
     done++; if (onProgress) onProgress(done, list.length);
   };
   // Aynı anda 4 fotoğraf indir
@@ -624,7 +640,8 @@ function outfitFromIds(ids, items) {
 
 // opts: { pack: seyahat modu (az parça, tekrar kullanım), occ: tüm günler için tek ortam, seedKey }
 function planWeek(days, allItems, g, opts = {}) {
-  const items = allItems.filter(i => !i.wash);
+  // Yıkamadakiler ve başka cinsiyete ait örnek parçalar önerilmez
+  const items = allItems.filter(i => !i.wash && !(i.sample && i.sg && g !== 'n' && i.sg !== g));
   const seeds = store.get(opts.seedKey || 'seeds', {});
   const occMap = store.get('occ', {});
   const worn = store.get('worn', []);
@@ -800,7 +817,7 @@ function tile(it, label, cls = '') {
 
 function renderWelcome() {
   const v = $('#view-welcome'); v.replaceChildren();
-  const choose = (g) => { S.gender = g; store.set('gender', g); applyTheme(); renderAll(); };
+  const choose = (g) => { S.gender = g; store.set('gender', g); applyTheme(); renderAll(); syncSamplesToGender(); };
   v.append(h('section', { class: 'welcome' },
     h('p', { class: 'eyebrow', text: 'Dolabın · Hava durumu · Stil' }),
     h('h1', {}, 'Kombin', h('i', { text: 'le' })),
@@ -1322,7 +1339,7 @@ function washRow(st, existing) {
 function openSettingsSheet() {
   const gBox = h('div', { class: 'opts' });
   const drawG = () => gBox.replaceChildren(...[['k', 'Kadın'], ['e', 'Erkek'], ['n', 'Fark etmez']].map(([id, ad]) =>
-    h('button', { class: 'chip', type: 'button', 'aria-pressed': String(S.gender === id), text: ad, onclick: () => { S.gender = id; store.set('gender', id); applyTheme(); drawG(); renderAll(); } })));
+    h('button', { class: 'chip', type: 'button', 'aria-pressed': String(S.gender === id), text: ad, onclick: () => { S.gender = id; store.set('gender', id); applyTheme(); drawG(); renderAll(); syncSamplesToGender(); } })));
   drawG();
   const parts = [
     h('h3', { text: 'Ayarlar' }),
@@ -1406,6 +1423,8 @@ $('#setBtn').addEventListener('click', openSettingsSheet);
   renderAll();
   await refreshWeather();
   renderAll();
+  // Eski sürümden kalan ya da başka cinsiyete ait örnekleri bir kez yenile
+  if (S.gender) syncSamplesToGender();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     try { await navigator.serviceWorker.register('sw.js'); } catch {}
   }
