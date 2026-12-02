@@ -63,6 +63,7 @@ const COLORS = [
   { id: 'siyah',    ad: 'Siyah',      hex: '#1f1d1e', n: true, img: 'gece yarısı karası' },
   { id: 'beyaz',    ad: 'Beyaz',      hex: '#f4f3ef', n: true, img: 'ilk kar beyazı' },
   { id: 'krem',     ad: 'Krem',       hex: '#ece2cf', n: true, warm: true, img: 'süt köpüğü kremi' },
+  { id: 'acikgri',  ad: 'Açık gri',   hex: '#c8cacd', n: true, img: 'bulut grisi' },
   { id: 'gri',      ad: 'Gri',        hex: '#8d9095', n: true, img: 'sisli sabah grisi' },
   { id: 'lacivert', ad: 'Lacivert',   hex: '#232f4c', n: true, img: 'derin deniz laciverdi' },
   { id: 'bej',      ad: 'Bej',        hex: '#d6c2a1', n: true, warm: true, img: 'ılık kum beji' },
@@ -183,16 +184,65 @@ function rgbToLab([r, g, b]) {
 const PAL_LAB = COLORS.filter(c => !c.m).map(c => ({ id: c.id, lab: rgbToLab(hexToRgb(c.hex)) }));
 function nearestColor(rgb) {
   const l = rgbToLab(rgb); let best = null, bd = Infinity;
-  for (const p of PAL_LAB) { const d = (l[0] - p.lab[0]) ** 2 + (l[1] - p.lab[1]) ** 2 + (l[2] - p.lab[2]) ** 2; if (d < bd) { bd = d; best = p.id; } }
+  // Açıklık farkı biraz daha az önemsenir; böylece pastel tonlar griye kaçmaz
+  for (const p of PAL_LAB) { const d = 0.45 * (l[0] - p.lab[0]) ** 2 + 1.3 * (l[1] - p.lab[1]) ** 2 + 1.3 * (l[2] - p.lab[2]) ** 2; if (d < bd) { bd = d; best = p.id; } }
   return best;
 }
-function dominantColor(img) {
-  const c = document.createElement('canvas'); c.width = 48; c.height = 48;
+// Kıyafetin rengini bul: kenarlardaki arka planı ayıkla, ortaya daha çok ağırlık ver.
+// En olası 3 rengi döndürür (ilk sıradaki önerilir).
+function colorCandidates(img) {
+  const N = 64;
+  const c = document.createElement('canvas'); c.width = N; c.height = N;
   const x = c.getContext('2d', { willReadFrequently: true });
-  x.drawImage(img, img.width * 0.25, img.height * 0.25, img.width * 0.5, img.height * 0.5, 0, 0, 48, 48);
-  const d = x.getImageData(0, 0, 48, 48).data; const count = {};
-  for (let i = 0; i < d.length; i += 4) { const id = nearestColor([d[i], d[i + 1], d[i + 2]]); count[id] = (count[id] || 0) + 1; }
-  return Object.entries(count).sort((a, b) => b[1] - a[1])[0][0];
+  x.drawImage(img, 0, 0, N, N);
+  const d = x.getImageData(0, 0, N, N).data;
+  const labs = new Array(N * N);
+  for (let i = 0; i < N * N; i++) labs[i] = rgbToLab([d[i * 4], d[i * 4 + 1], d[i * 4 + 2]]);
+  // Arka plan: kenar şeridindeki baskın tonlar
+  const border = [];
+  for (let y = 0; y < N; y++) for (let xx = 0; xx < N; xx++) if (xx < 4 || y < 4 || xx >= N - 4 || y >= N - 4) border.push(labs[y * N + xx]);
+  const bgClusters = [];
+  for (const l of border) {
+    let cl = bgClusters.find(b => dist(b.l, l) < 14);
+    if (!cl) { cl = { l, n: 0 }; bgClusters.push(cl); }
+    cl.n++;
+  }
+  bgClusters.sort((a, b) => b.n - a.n);
+  const bg = bgClusters.filter(b => b.n > border.length * 0.15).map(b => b.l);
+  const count = {};
+  let total = 0;
+  for (let y = 0; y < N; y++) for (let xx = 0; xx < N; xx++) {
+    const l = labs[y * N + xx];
+    if (bg.some(b => dist(b, l) < 16)) continue;
+    const dx = (xx - N / 2) / (N / 2), dy = (y - N / 2) / (N / 2);
+    const w = Math.exp(-(dx * dx + dy * dy) * 1.6);
+    const chroma = Math.hypot(l[1], l[2]);
+    const id = nearestColor([d[(y * N + xx) * 4], d[(y * N + xx) * 4 + 1], d[(y * N + xx) * 4 + 2]]);
+    // Gölgeler (koyu, renksiz) yanıltmasın diye biraz daha az sayılır
+    const shade = (l[0] < 22 && chroma < 8) ? 0.6 : 1;
+    count[id] = (count[id] || 0) + w * shade; total += w;
+  }
+  let list = Object.entries(count).sort((a, b) => b[1] - a[1]).map(e => e[0]);
+  if (!list.length || total < 1) {
+    // Hepsi arka plana benziyorsa: ortadaki bölgeye bak
+    const cnt = {};
+    for (let y = N / 4; y < N * 3 / 4; y++) for (let xx = N / 4; xx < N * 3 / 4; xx++) { const i = (y * N + xx) * 4; const id = nearestColor([d[i], d[i + 1], d[i + 2]]); cnt[id] = (cnt[id] || 0) + 1; }
+    list = Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(e => e[0]);
+  }
+  return list.slice(0, 3);
+}
+function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
+function dominantColor(img) { return colorCandidates(img)[0]; }
+// Fotoğrafta dokunulan noktanın rengi
+function colorAt(img, fx, fy) {
+  const c = document.createElement('canvas'); c.width = 9; c.height = 9;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  const sx = Math.max(0, fx * img.naturalWidth - 12), sy = Math.max(0, fy * img.naturalHeight - 12);
+  x.drawImage(img, sx, sy, 24, 24, 0, 0, 9, 9);
+  const d = x.getImageData(0, 0, 9, 9).data; let r = 0, g = 0, b = 0;
+  for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+  const n = d.length / 4;
+  return nearestColor([r / n, g / n, b / n]);
 }
 function loadImage(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
 async function processPhoto(file) {
@@ -202,7 +252,8 @@ async function processPhoto(file) {
     const max = 720, k = Math.min(1, max / Math.max(img.width, img.height));
     const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return { photo: c.toDataURL('image/jpeg', 0.8), color: dominantColor(c) };
+    const cands = colorCandidates(c);
+    return { photo: c.toDataURL('image/jpeg', 0.8), color: cands[0], cands };
   } finally { URL.revokeObjectURL(url); }
 }
 
@@ -316,7 +367,8 @@ function scoreItem(it, c, g) {
       break;
     case 'tek':
       s -= Math.abs(w - c.topT) * 1.5;
-      s += f >= 22 ? 1.5 : f >= 12 ? (g === 'k' ? 0.5 : -1) : f >= 5 ? -3 : -7;
+      s += f >= 22 ? 1.5 : f >= 12 ? (g === 'k' ? 0.5 : -1) : f >= 8 ? -2.5 : -6;
+      if (c.snowy) s -= 3;
       if (c.windy) s -= 1.5;
       break;
     case 'dis':
@@ -693,6 +745,8 @@ function renderWeek() {
       if (!o.tek && !o.alt) missing.push('alt');
       const why = reasons(c);
       if (missing.length) why.push(`Gardırobunda ${missing.join(', ')} yok; ekleyince öneri tamamlanır.`);
+      const mainTop = o.tek || o.ust;
+      if (mainTop && mainTop.w < c.topT - 1) why.unshift(`Bu hava için dolabında yeterince kalın ${o.tek ? 'elbise ya da üst' : 'üst'} yok; bir kazak ya da kalın bir parça eklersen öneriler daha sıcak olur.`);
       card.append(h('details', { class: 'why' }, h('summary', { text: 'Neden bu kombin?' }), h('ul', {}, why.map(t => h('li', { text: t })))));
       card.append(h('div', { class: 'day-foot' }, h('button', { class: 'btn ghost small', type: 'button', onclick: () => reroll(d.date), text: '↻ Başka öneri' })));
     } else {
@@ -772,14 +826,26 @@ function openItemSheet(existing) {
   };
   const fileIn = h('input', { type: 'file', accept: 'image/*', id: 'photoInput', 'aria-label': 'Fotoğraf seç' });
   const busy = h('span', { class: 'sub', hidden: true, text: 'İşleniyor…' });
-  const colorHint = h('span', { class: 'sub', hidden: true, text: 'Renk fotoğraftan tahmin edildi; yanlışsa değiştir.' });
+  const colorHint = h('span', { class: 'sub', hidden: true, text: 'Renk fotoğraftan tahmin edildi. Yanlışsa fotoğrafta kıyafetin üstüne dokun ya da aşağıdan seç.' });
+  phBox.addEventListener('click', (e) => {
+    const img = phBox.querySelector('img'); if (!st.photo || !img) return;
+    const r = img.getBoundingClientRect();
+    // object-fit: cover kırpmasını hesaba kat
+    const scale = Math.max(r.width / img.naturalWidth, r.height / img.naturalHeight);
+    const vw = img.naturalWidth * scale, vh = img.naturalHeight * scale;
+    const fx = (e.clientX - r.left + (vw - r.width) / 2) / vw, fy = (e.clientY - r.top + (vh - r.height) / 2) / vh;
+    st.color = colorAt(img, Math.min(1, Math.max(0, fx)), Math.min(1, Math.max(0, fy)));
+    st.colorTouched = true; drawColors(); toast(`Renk: ${COLOR[st.color].ad}`);
+  });
   fileIn.addEventListener('change', async () => {
     const f = fileIn.files && fileIn.files[0]; if (!f) return;
     busy.hidden = false;
     try {
       const r = await processPhoto(f);
       st.photo = r.photo; st.sample = false; phBox.className = 'tile'; drawPhoto();
-      if (!st.colorTouched) { st.color = r.color; drawColors(); colorHint.hidden = false; }
+      st.cands = r.cands;
+      if (!st.colorTouched) { st.color = r.color; colorHint.hidden = false; }
+      drawColors();
     } catch { errEl.hidden = false; errEl.textContent = 'Bu fotoğraf açılamadı. Başka bir fotoğraf dene.'; }
     busy.hidden = true;
   });
@@ -798,7 +864,8 @@ function openItemSheet(existing) {
         const c = CATS[id];
         opts.append(h('button', { class: 'chip', type: 'button', 'aria-pressed': String(st.cat === id), text: c.ad, onclick: () => {
           st.cat = id; if (!st.wTouched) st.w = c.w || 2; st.su = !!c.su;
-          if (c.slot === 'aks' && CATS[id].grp === 'taki' && !st.colorTouched && !st.photo) st.color = 'altin';
+          // Takıda fotoğraftan gelen sarımsı/gri tonlar aslında altın/gümüştür
+          if (CATS[id].grp === 'taki' && !st.colorTouched && !COLOR[st.color]?.m) st.color = !st.color || COLOR[st.color].warm || st.color === 'sari' ? 'altin' : 'gumus';
           drawCats(); drawWarmth(); drawSu(); drawColors(); if (!st.photo) drawPhoto();
         } }));
       }
@@ -808,7 +875,10 @@ function openItemSheet(existing) {
   function drawColors() {
     const opts = h('div', { class: 'opts' });
     for (const c of COLORS) opts.append(h('button', { class: 'swatch', type: 'button', title: c.ad, 'aria-label': c.ad, 'aria-pressed': String(st.color === c.id), style: `background:${c.hex}`, onclick: () => { st.color = c.id; st.colorTouched = true; drawColors(); if (!st.photo) drawPhoto(); } }));
-    colorBox.replaceChildren(h('span', { class: 'lab', text: 'Renk' + (st.color ? ': ' + COLOR[st.color].ad : '') }), opts, colorHint);
+    const found = (st.cands || []).length > 1 ? h('div', { class: 'opts' }, h('span', { class: 'sub', text: 'Fotoğrafta bulunanlar:' }),
+      st.cands.map(id => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(st.color === id), onclick: () => { st.color = id; st.colorTouched = true; drawColors(); } },
+        h('span', { style: `display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.2);background:${COLOR[id].hex}` }), COLOR[id].ad))) : null;
+    colorBox.replaceChildren(h('span', { class: 'lab', text: 'Renk' + (st.color ? ': ' + COLOR[st.color].ad : '') }), found, opts, colorHint);
   }
   function drawWarmth() {
     wBox.hidden = st.cat && CATS[st.cat].slot === 'aks';
