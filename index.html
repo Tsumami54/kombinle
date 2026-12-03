@@ -70,7 +70,51 @@ header.top .wrap { display: flex; align-items: center; gap: 8px; padding-block: 
 .brand { font-family: var(--font-display); font-weight: var(--display-weight); font-size: 26px; letter-spacing: var(--tracking); margin: 0; line-height: 1; }
 .brand i { font-style: italic; color: var(--accent); }
 .hdr-btn { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 7px 12px; font-size: 13px; }
-.hdr-btn.loc { margin-left: auto; max-width: 55%; }
+.brand { margin-right: auto !important; }
+.hdr-btn.loc { max-width: 48%; }
+.streak-btn { font-weight: 600; font-variant-numeric: tabular-nums; border-color: var(--accent); }
+.streak-btn:not(.done) { background: var(--soft); animation: nudge 2.4s ease-in-out 1s 2; }
+@media (prefers-reduced-motion: reduce) { .streak-btn:not(.done) { animation: none; } }
+@keyframes nudge { 0%, 100% { transform: none; } 50% { transform: scale(1.08); } }
+/* Günlük seri kartı */
+.daily { display: grid; gap: 10px; padding: 14px 16px; background: linear-gradient(135deg, var(--soft), var(--surface) 70%); }
+.daily.ok { border-color: var(--accent); }
+.daily-top { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: center; }
+.streak { grid-row: span 2; display: grid; justify-items: center; line-height: 1; min-width: 64px; }
+.streak .flame { font-size: 22px; }
+.streak b { font-size: 34px; margin: 2px 0; }
+.streak span:last-child { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.daily-txt { display: grid; gap: 2px; }
+.daily-txt b { font-size: 15px; }
+.week7 { display: flex; gap: 6px; }
+.dot7 { display: grid; justify-items: center; gap: 2px; font-size: 9.5px; color: var(--muted); text-transform: uppercase; }
+.dot7 i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--line); display: block; }
+.dot7.on i { background: var(--accent); border-color: var(--accent); }
+.dot7.now { color: var(--ink); font-weight: 700; }
+.dot7.now:not(.on) i { border-color: var(--accent); border-style: dashed; }
+.tip { margin: 0; font-size: 13.5px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.tip b { color: var(--accent); font-weight: 600; }
+.daily .best { font-size: 12px; margin: 0; }
+/* Haftalık özet */
+.weekly { display: grid; gap: 10px; border-color: var(--accent); }
+.weekly ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; font-size: 14px; }
+.weekly li::marker { color: var(--accent); }
+.weekly .goal { font-size: 13.5px; color: var(--accent); }
+/* Yarına kanca */
+.tomorrow { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; text-align: left; border: 1px dashed var(--accent); background: var(--soft); border-radius: 14px; padding: 10px 14px; }
+.tomorrow .tm-ico { font-size: 24px; }
+.tomorrow b { display: block; font-size: 14px; }
+.tomorrow small { display: block; color: var(--muted); font-size: 12px; }
+.tomorrow em { font-style: normal; color: var(--accent); font-size: 18px; }
+/* Rozetler */
+.badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 12px; }
+.badge { border: 1px solid var(--line); border-radius: 14px; padding: 10px; display: grid; gap: 2px; opacity: .55; filter: grayscale(1); }
+.badge.on { opacity: 1; filter: none; border-color: var(--accent); background: var(--soft); }
+.badge .bi { font-size: 22px; }
+.badge b { font-size: 13.5px; }
+.badge small { font-size: 11.5px; color: var(--muted); }
+.badge .bar { height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; margin-top: 4px; }
+.badge .bar i { display: block; height: 100%; background: var(--accent); }
 .hdr-btn.loc span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hdr-btn.icon { padding: 7px 9px; }
 
@@ -260,6 +304,7 @@ input[type="search"] { width: 100%; border: 1px solid var(--line); background: v
 <header class="top" id="hdr" hidden>
   <div class="wrap">
     <h1 class="brand">Kombin<i>le</i></h1>
+    <button class="hdr-btn streak-btn" id="streakBtn" type="button" hidden></button>
     <button class="hdr-btn loc" id="locBtn" type="button" aria-label="Konumu değiştir">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>
       <span id="locName">Konum seç</span>
