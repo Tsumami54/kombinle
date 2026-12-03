@@ -4,7 +4,7 @@
    Hava durumu: Open-Meteo (ücretsiz, anahtarsız). */
 
 // ---------- Sabitler ----------
-// g: 'k' yalnız kadın, 'e' yalnız erkek listesinde görünür (Fark etmez seçeneğinde hepsi görünür)
+// g: 'k' yalnız kadın, 'e' yalnız erkek listesinde görünür
 // grp: aksesuar grubu
 const CATS = {
   tisort:    { ad: 'Tişört',            slot: 'ust',  w: 1 },
@@ -866,7 +866,8 @@ function reasons(c) {
 }
 
 // ---------- Durum ----------
-const S = { items: [], loc: store.get('loc', null), gender: store.get('gender', null), profile: store.get('profile', null), tesettur: store.get('tesettur', false), weather: null, wxError: null, filter: 'all', tab: 'week', sel: null };
+// "Fark etmez" seçeneği kaldırıldı: onu seçmiş olanlara Kadın / Erkek yeniden sorulur
+const S = { items: [], loc: store.get('loc', null), gender: ['k', 'e'].includes(store.get('gender', null)) ? store.get('gender', null) : null, profile: store.get('profile', null), tesettur: store.get('tesettur', false), weather: null, wxError: null, filter: 'all', tab: 'week', sel: null };
 
 async function refreshItems() { S.items = (await DB.all()).filter(i => CATS[i.cat]).sort((a, b) => a.createdAt - b.createdAt); }
 async function refreshWeather() {
@@ -902,8 +903,7 @@ function renderWelcome() {
     h('p', { class: 'sub', text: 'Önerileri kime göre hazırlayalım? Görünüm, kıyafet türleri ve aksesuar önerileri buna göre değişir.' }),
     h('div', { class: 'gpick' },
       h('button', { type: 'button', onclick: () => choose('k') }, h('b', { text: 'Kadın' }), h('span', { text: 'Elbise, etek, şal, takı ve çanta önerileriyle' }), h('em', { text: '→' })),
-      h('button', { type: 'button', onclick: () => choose('e') }, h('b', { text: 'Erkek' }), h('span', { text: 'Gömlek, ceket, saat ve kemer önerileriyle' }), h('em', { text: '→' })),
-      h('button', { type: 'button', onclick: () => choose('n') }, h('b', { text: 'Fark etmez' }), h('span', { text: 'Tüm kıyafet türleri birlikte' }), h('em', { text: '→' })))));
+      h('button', { type: 'button', onclick: () => choose('e') }, h('b', { text: 'Erkek' }), h('span', { text: 'Gömlek, ceket, saat ve kemer önerileriyle' }), h('em', { text: '→' })))));
 }
 
 // Tarz profili: hafta içi / hafta sonu tarzı ve iş günleri
@@ -1714,7 +1714,7 @@ function washRow(st, existing) {
 
 function openSettingsSheet() {
   const gBox = h('div', { class: 'opts' });
-  const drawG = () => gBox.replaceChildren(...[['k', 'Kadın'], ['e', 'Erkek'], ['n', 'Fark etmez']].map(([id, ad]) =>
+  const drawG = () => gBox.replaceChildren(...[['k', 'Kadın'], ['e', 'Erkek']].map(([id, ad]) =>
     h('button', { class: 'chip', type: 'button', 'aria-pressed': String(S.gender === id), text: ad, onclick: () => { S.gender = id; store.set('gender', id); applyTheme(); drawG(); renderAll(); syncSamplesToGender(); } })));
   drawG();
   const parts = [

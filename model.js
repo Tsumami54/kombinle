@@ -50,14 +50,22 @@
 
   function draw(x, spec) {
     const g = spec.g === 'e' ? 'e' : 'k';
+    // Erkek: geniş omuz, V gövde, kaslı kol ve bacak, geniş duruş. Kadın: dar omuz, kum saati gövde, ince uzun uzuvlar.
     const B = g === 'e'
-      ? { S: 37, chest: 30, bust: 29.5, waist: 25.5, hip: 28, arm: 8.2, fore: 6.3, wrist: 4.3, thigh: 15.5, knee: 9.4, calf: 10, ankle: 5.4 }
-      : { S: 31, chest: 24.5, bust: 25.5, waist: 18.5, hip: 30, arm: 6.8, fore: 5.2, wrist: 3.5, thigh: 15, knee: 8.4, calf: 9.2, ankle: 4.7 };
+      ? { S: 46, chest: 37, waist: 28.5, hip: 28, arm: 11, fore: 8, wrist: 5.4, thigh: 19, knee: 11, calf: 13, ankle: 6.5,
+          keys: [[126, 37], [152, 35], [198, 28.5], [244, 28], [276, 27]], hipX: 14, kneeX: 18.5, ankleX: 19.5,
+          armK: [[0, 12.6], [0.2, 11.9], [0.42, 8.4], [0.5, 7.8], [0.62, 9.8], [1, 5.4]], legK: (b) => [[0, b.thigh], [0.18, b.thigh * 0.95], [0.5, b.knee], [0.64, b.calf], [0.9, b.ankle * 1.1], [1, b.ankle]] }
+      : { S: 27, chest: 22, waist: 15.2, hip: 34, arm: 5.8, fore: 4.3, wrist: 2.9, thigh: 16.5, knee: 7.4, calf: 8.4, ankle: 3.9,
+          keys: [[126, 22], [150, 28], [174, 20], [200, 15.2], [250, 34], [278, 32]], hipX: 16.5, kneeX: 11.5, ankleX: 10,
+          armK: [[0, 5.8], [0.2, 5.4], [0.5, 4.3], [0.62, 4.5], [1, 2.9]], legK: (b) => [[0, b.thigh], [0.15, b.thigh * 0.95], [0.32, b.thigh * 0.72], [0.5, b.knee], [0.66, b.calf], [0.9, b.ankle * 1.05], [1, b.ankle]] };
+    B.bust = B.chest;
     const tst = !!spec.tst && g === 'k';
     const has = (cat) => spec.aks.find(a => a.cat === cat);
     const top = spec.tek ? null : spec.ust, alt = spec.tek ? null : spec.alt;
     const tucked = top && alt && ['gomlek', 'bluz', 'polo'].includes(top.cat) && ['pantolon', 'kot', 'etek'].includes(alt.cat);
-    const hw = (y) => prof([[126, B.chest], [150, B.bust], [196, B.waist], [244, B.hip], [276, B.hip - 1]], y);
+    const hw = (y) => prof(B.keys, y);
+    // Erkek kıyafeti bele oturmaz: göğüsten kalçaya düz (kutu) kesim
+    const hwBox = (y) => g === 'e' && y > 150 ? Math.max(hw(y), hw(150) + (B.hip + 1.5 - hw(150)) * clamp01((y - 150) / 94)) : hw(y);
 
     // --- boyama
     function paint(shapes, hex, o = {}) {
@@ -104,10 +112,11 @@
     const metal = (it, def) => (it && it.metal) || def;
 
     // --- iskelet
-    const armJ = (s) => [[CX + s * (B.S - 5), 106], [CX + s * (B.S + 4), 186], [CX + s * (B.S + 6), 260]];
-    const armR = (t) => prof([[0, B.arm + 0.4], [0.14, B.arm], [0.5, B.fore + 0.5], [0.6, B.fore + 0.7], [1, B.wrist]], t);
-    const legJ = (s) => [[CX + s * (B.hip - 15.5), 258], [CX + s * 10.5, 378], [CX + s * 8, 474]];
-    const legR = (t) => prof([[0, B.thigh], [0.22, B.thigh * 0.86], [0.5, B.knee], [0.66, B.calf], [0.9, B.ankle * 1.1], [1, B.ankle]], t);
+    const armJ = (s) => g === 'e' ? [[CX + s * (B.S - 9), 109], [CX + s * (B.S + 3), 186], [CX + s * (B.S + 5), 258]] : [[CX + s * (B.S - 5), 106], [CX + s * (B.S + 3), 184], [CX + s * (B.S + 4), 256]];
+    const armR = (t) => prof(B.armK, t);
+    const legJ = (s) => [[CX + s * B.hipX, 258], [CX + s * B.kneeX, 378], [CX + s * B.ankleX, 474]];
+    const legK = B.legK(B);
+    const legR = (t) => prof(legK, t);
     const footJ = (s, steep) => { const a = legJ(s)[2]; return steep ? [a, [a[0] + s * 1.2, a[1] + 11], [a[0] + s * 2.2, a[1] + 23]] : [a, [a[0] + s * 2, a[1] + 10], [a[0] + s * 4, a[1] + 20]]; };
     const footR = (t) => prof([[0, B.ankle], [0.4, B.ankle * 1.28], [0.85, B.ankle * 1.22], [1, B.ankle * 0.95]], t);
     const handJ = (s) => { const J = armJ(s), w = J[2], d = tube(J, armR).dir(1); return [w, [w[0] + d[0] * 11 - s * 0.8, w[1] + d[1] * 11], [w[0] + d[0] * 21 - s * 1.6, w[1] + d[1] * 21]]; };
@@ -115,9 +124,16 @@
     const handAt = (s) => handJ(s)[1];
 
     // Gövde kalıbı: ext ne kadar bol, bottom etek ucu, neck yaka tipi, flare kalçadan sonra açılma
-    function torso(ext, bottom, neck = 'crew', flare = 0) {
-      const side = (y) => hw(y) + ext + Math.max(0, y - 244) * flare;
-      const L = [[CX - 10 - ext * 0.3, 89], [CX - (B.S - 7) - ext * 0.6, 96], [CX - B.S - ext * 0.9, 108], [CX - side(126), 126]];
+    // pad: omuz vatkası (erkek ceketi)
+    function torso(ext, bottom, neck = 'crew', flare = 0, pad = 0) {
+      const w = ext > 0 ? hwBox : hw;
+      // Belden aşağısı alttaki pantolonun belini örtecek kadar bol olsun
+      const extAt = (y) => ext > 0 ? ext + Math.max(0, 3.6 - ext) * clamp01((y - 178) / 22) : ext;
+      const side = (y) => w(y) + extAt(y) + Math.max(0, y - 244) * flare;
+      const nw = g === 'e' ? 14 : 8.5;
+      const L = g === 'e'
+        ? [[CX - nw - ext * 0.3, 88], [CX - (B.S - 15) - ext * 0.6 - pad, 91.5], [CX - (B.S - 4) - ext * 0.9 - pad, 96], [CX - (B.S - 1) - ext * 0.9 - pad * 0.6, 106], [CX - (B.S - 2) - ext * 0.8 - pad * 0.4, 116], [CX - side(128), 128]]
+        : [[CX - nw - ext * 0.3, 89], [CX - (B.S - 7) - ext * 0.6 - pad, 97], [CX - B.S - ext * 0.9 - pad, 108], [CX - side(126), 126]];
       for (let y = 140; y < bottom - 4; y += 12) L.push([CX - side(y), y]);
       L.push([CX - side(bottom), bottom]);
       const p = new Path2D(); p.moveTo(...L[0]); through(p, L);
@@ -131,7 +147,7 @@
     const sleeves = (frac, add, it, o = {}) => {
       for (const s of [-1, 1]) {
         const flare = o.bell ? (t) => Math.max(0, t - 0.6) * 9 : () => 0;
-        paint(tube(armJ(s), (t) => armR(t) + add + flare(t), 0, frac, 'flat', 'flat'), it.hex, { tex: it.tex, shadow: o.shadow });
+        paint(tube(armJ(s), (t) => armR(t) + add + flare(t), 0.05, frac, 'flat', 'round'), it.hex, { tex: it.tex, shadow: o.shadow });
         if (o.cuff && frac > 0.9) { const T = tube(armJ(s), (t) => armR(t) + add + 0.4, frac - 0.07, frac, 'flat', 'flat', 4); paint(T, mix(it.hex, '#000000', 0.06), { tex: it.tex }); }
       }
     };
@@ -141,14 +157,64 @@
 
     // --- 2. manken
     const skin = (s) => paint(s, SKIN, { line: SKIN_LINE, lw: 1.1 });
+    const HAIR = '#2e2420';
+    const hidden = tst || has('bere') || (has('sapka') && g === 'e');
+    // Kadında uzun saç omuzların arkasına düşer (bedenden önce çizilir)
+    if (g === 'k' && !tst) {
+      // uzun, hacimli, ucu dalgalı saç
+      paint(shape('M79 40 C77 14 90 8 100 8 C111 8 123 14 121 40 C124 74 130 112 135 150 C131 160 119 163 110 156 C106 160 94 160 90 156 C81 163 69 160 65 150 C70 112 76 74 79 40 Z', [[65, 8], [135, 163]]), HAIR, { line: '#1b1411' });
+      fold('M74 100 Q71 128 70 150 M126 100 Q129 128 130 150 M80 120 Q78 140 79 156 M120 120 Q122 140 121 156', HAIR, 0.45, 0.8);
+    }
     for (const s of [-1, 1]) { skin(tube(legJ(s), legR, 0, 1, 'flat', 'flat')); skin(tube(footJ(s), footR, 0, 1, 'round', 'flat')); }
     for (const s of [-1, 1]) skin(tube(armJ(s), armR, 0, 1, 'flat', 'round'));
-    skin(shape(g === 'e' ? 'M90 62 C91 76 89 86 84 93 L116 93 C111 86 109 76 110 62 Z' : 'M92 62 C93 76 92 85 88 92 L112 92 C108 85 107 76 108 62 Z', [[84, 62], [116, 93]]));
+    // Erkek: kalın boyun ve omuza inen trapez; kadın: ince uzun boyun
+    skin(shape(g === 'e' ? 'M86 56 C87 72 84 82 70 94 L130 94 C116 82 113 72 114 56 Z' : 'M94.5 60 C95.5 74 94.5 84 91 92 L109 92 C105.5 84 104.5 74 105.5 60 Z', [[70, 56], [130, 94]]));
     skin(torso(0, 272, 'crew'));
+    if (g === 'e') {
+      // göğüs ve karın kası (çıplak kalan yerde görünür)
+      fold('M80 132 Q90 142 99 137 M120 132 Q110 142 101 137', SKIN, 0.22, 1);
+      fold('M100 140 L100 196 M92 160 L108 160 M93 178 L107 178', SKIN, 0.14, 0.9);
+      for (const s of [-1, 1]) { const T = tube(armJ(s), armR); const a = T.pos(0.12), b = T.pos(0.36); fold(`M${a[0] + s * 3} ${a[1]} Q${a[0] + s * 6} ${(a[1] + b[1]) / 2} ${b[0] + s * 2} ${b[1]}`, SKIN, 0.16, 0.9); }
+    }
     const head = g === 'e'
-      ? 'M100 15 C115 15 122 27 122 43 C122 57 118 66 110 72 C106 75 103 76 100 76 C97 76 94 75 90 72 C82 66 78 57 78 43 C78 27 85 15 100 15 Z'
-      : 'M100 16 C113 16 120 27 120 42 C120 56 115 66 107 72 C104 74 102 75 100 75 C98 75 96 74 93 72 C85 66 80 56 80 42 C80 27 87 16 100 16 Z';
-    skin(shape(head, [[78, 15], [122, 76]]));
+      ? 'M100 11 C117 11 125 24 125 40 C125 53 124 62 120 69 C116 76 108 80 100 80 C92 80 84 76 80 69 C76 62 75 53 75 40 C75 24 83 11 100 11 Z'
+      : 'M100 17 C112 17 119 27 119 41 C119 55 114 65 107 71 C104 73 102 74 100 74 C98 74 96 73 93 71 C86 65 81 55 81 41 C81 27 88 17 100 17 Z';
+    skin(shape(head, [[75, 11], [125, 80]]));
+    // Sade moda illüstrasyonu yüz hatları
+    {
+      const ln = (d, c, w, a = 1) => { x.save(); x.globalAlpha = a; x.strokeStyle = c; x.lineWidth = w; x.lineCap = 'round'; x.lineJoin = 'round'; x.stroke(new Path2D(d)); x.restore(); };
+      if (g === 'e') {
+        // sakal gölgesi, köşeli çene, kalın kaş, âdem elması
+        x.save(); x.clip(new Path2D(head));
+        const sg = x.createLinearGradient(0, 54, 0, 80); sg.addColorStop(0, 'rgba(70,58,52,0)'); sg.addColorStop(0.45, 'rgba(70,58,52,.16)'); sg.addColorStop(1, 'rgba(70,58,52,.22)');
+        x.fillStyle = sg; x.fillRect(74, 54, 52, 28); x.restore();
+        ln('M80 66 Q84 76 100 80 Q116 76 120 66', '#a89585', 0.9, 0.6);
+        ln('M86.5 40.5 Q92 37.5 97.5 39.8 M113.5 40.5 Q108 37.5 102.5 39.8', HAIR, 2.3);
+        ln('M88.5 46.5 Q92.5 47.6 96.5 46.5 M111.5 46.5 Q107.5 47.6 103.5 46.5', '#5a4a40', 1);
+        ln('M101 44 Q103.5 53 100.5 57.5', '#b9a898', 0.9, 0.8);
+        ln('M94.5 65 Q100 66.6 105.5 65', '#9a7f73', 1.1);
+        ln('M97.5 82 Q100 85 102.5 82', '#b9a898', 0.9, 0.8);
+      } else {
+        // kirpik, ince kaş, ruj, allık
+        for (const s of [-1, 1]) { const rg = x.createRadialGradient(100 + s * 11, 54, 0, 100 + s * 11, 54, 6); rg.addColorStop(0, 'rgba(225,120,130,.28)'); rg.addColorStop(1, 'rgba(225,120,130,0)'); x.fillStyle = rg; x.fillRect(100 + s * 11 - 6, 48, 12, 12); }
+        ln('M88.5 38.5 Q93 36.2 97.5 38 M111.5 38.5 Q107 36.2 102.5 38', '#4a3a33', 0.9);
+        ln('M89 45 Q93 48 97 45.4 M111 45 Q107 48 103 45.4', '#2a201c', 1.3);
+        ln('M89.3 45.3 L88 43.6 M91 46.4 L90.2 44.6 M110.7 45.3 L112 43.6 M109 46.4 L109.8 44.6', '#2a201c', 0.8);
+        ln('M100.8 47 Q102 53.5 100.2 55.5', '#c9b7a8', 0.7, 0.8);
+        x.save(); x.fillStyle = '#b8475c';
+        x.fill(new Path2D('M95.4 61.6 Q98 59.8 100 61 Q102 59.8 104.6 61.6 Q100 63 95.4 61.6 Z'));
+        x.fillStyle = '#c95a6e'; x.fill(new Path2D('M95.6 61.8 Q100 63.4 104.4 61.8 Q102.5 65.4 100 65.4 Q97.5 65.4 95.6 61.8 Z'));
+        x.fillStyle = 'rgba(255,255,255,.35)'; x.fill(new Path2D('M98.5 63.4 Q100 64.4 101.5 63.4 Q100 64 98.5 63.4 Z'));
+        x.restore();
+      }
+    }
+    if (!hidden) {
+      if (g === 'e') paint(shape('M75.5 40 C74 16 86 6 101 6 C117 6 127 16 124.5 40 C122.5 29 119 24 113 22 C106 25 94 25 86 23 C80 26 77 32 75.5 40 Z', [[74, 6], [127, 40]]), HAIR, { line: '#1b1411' });
+      else {
+        paint(shape('M80.5 46 C79 22 90 13 101 13 C113 13 121 21 119.5 46 C116.5 33 109 26 99 27 C92 30 85 37 80.5 46 Z', [[79, 13], [121, 46]]), HAIR, { line: '#1b1411' });
+        fold('M99 27 Q108 30 116 40 M95 29 Q87 34 83 42', HAIR, 0.5, 0.8);
+      }
+    }
     { // vitrin mankeninin parlak başı
       const rg = x.createRadialGradient(92, 32, 1, 92, 32, 18); rg.addColorStop(0, 'rgba(255,255,255,.75)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
       x.save(); x.clip(new Path2D(head)); x.fillStyle = rg; x.fillRect(70, 10, 60, 70); x.restore();
@@ -207,8 +273,11 @@
         return;
       }
       const straight = b.cat === 'pantolon', t1 = b.cat === 'sort' ? 0.3 : 0.99;
-      const pr = straight ? (t) => prof([[0, B.thigh + 3.6], [0.5, B.knee + 5.2], [1, B.knee + 4.6]], t)
-        : (t) => prof([[0, B.thigh + 2.4], [0.5, B.knee + 3.4], [1, B.ankle + 4.4]], t);
+      // Erkek: düz paça, rahat kesim; kadın: bacağı izleyen, bileğe doğru incelen kesim
+      // (bacak arası boşluk kalsın diye yarıçap bacak merkezinden küçük tutulur)
+      const pr = g === 'e'
+        ? straight ? (t) => prof([[0, B.thigh + 2], [0.22, 17.4], [0.5, 15.8], [1, 15.2]], t) : (t) => prof([[0, B.thigh + 1.6], [0.22, 16.8], [0.5, 15], [1, 13]], t)
+        : straight ? (t) => prof([[0, B.thigh + 2.2], [0.28, 13.4], [0.5, 10.8], [1, 10]], t) : (t) => prof([[0, B.thigh + 1.2], [0.25, 13], [0.5, 9.4], [1, 6.8]], t);
       const L = [[CX - hw(198) - 2.6, 198], [CX - hw(222) - 2.9, 222], [CX - hw(246) - 3.1, 246], [CX - hw(264) - 3, 264]];
       const pel = new Path2D(); pel.moveTo(...L[0]); through(pel, L); pel.lineTo(CX - 2, 282); pel.quadraticCurveTo(CX, 287, CX + 2, 282); pel.lineTo(...mirror(L)[3]); through(pel, mirror(L).reverse()); pel.closePath();
       const parts = [shape(pel, L.concat(mirror(L), [[CX, 287]])), tube(legJ(-1), pr, 0, t1, 'flat', 'flat'), tube(legJ(1), pr, 0, t1, 'flat', 'flat')];
@@ -236,9 +305,10 @@
     function drawTop() {
       if (!top) return;
       const c = TOPS[top.cat] || TOPS.tisort, hex = top.hex;
-      const len = tucked ? 213 : c.len;
-      sleeves(tst && c.sl < 0.9 ? 0.97 : c.sl, c.add, top, { bell: c.bell, cuff: c.cuff, shadow: 1.5 });
-      paint(torso(c.ext, len, c.neck, c.flare || 0), hex, { tex: top.tex, shadow: 2 });
+      // Erkekte bol ve düz düşer, biraz uzun; kadında bedene oturur
+      const len = tucked ? 213 : c.len + (g === 'e' ? 6 : 0);
+      sleeves(tst && c.sl < 0.9 ? 0.97 : c.sl, c.add * (g === 'e' ? 1.1 : 0.85), top, { bell: c.bell, cuff: c.cuff, shadow: 1.5 });
+      paint(torso(c.ext * (g === 'e' ? 1.15 : 0.7), len, c.neck, g === 'e' ? 0 : c.flare || 0), hex, { tex: top.tex, shadow: 2 });
       const lc = lineOf(hex);
       if (c.collar) {
         const cl = 'M89 87 L98 111 L85 104 Z', cr = 'M111 87 L102 111 L115 104 Z';
@@ -319,10 +389,10 @@
         else { clip.moveTo(CX - 13, 85); clip.lineTo(CX + 13, 85); clip.lineTo(CX, c.vY); clip.closePath(); }
         x.clip(clip, 'evenodd');
       }
-      paint(torso(ext, c.len, 'coat', c.flare || 0), hex, { tex: it.tex, shadow: inner ? 2 : 4 });
+      paint(torso(ext, c.len, 'coat', g === 'e' ? (c.flare || 0) * 0.5 : c.flare || 0, g === 'e' ? (inner ? 1.5 : 2.5) : 0), hex, { tex: it.tex, shadow: inner ? 2 : 4 });
       x.restore();
       if (c.lapel) {
-        const lap = (s) => shape(`M${CX + s * 12.5} 87 L${CX + s * 25} 118 L${CX + s * 19} 124 L${CX + s * 1} ${c.vY} Z`, [[CX - 25, 87], [CX + 25, c.vY]]);
+        const lw2 = g === 'e' ? 31 : 23; const lap = (s) => shape(`M${CX + s * 12.5} 87 L${CX + s * lw2} 118 L${CX + s * (lw2 - 6)} 124 L${CX + s * 1} ${c.vY} Z`, [[CX - 25, 87], [CX + 25, c.vY]]);
         paint([lap(-1)], mix(hex, '#ffffff', 0.06), { tex: it.tex, flat: true, shadow: 1.5 });
         paint([lap(1)], mix(hex, '#ffffff', 0.06), { tex: it.tex, flat: true, shadow: 1.5 });
       }

@@ -1,5 +1,5 @@
 // Kombinle service worker: uygulama dosyalarını önbelleğe alır, internet yokken de açılır.
-const CACHE = 'kombinle-v6';
+const CACHE = 'kombinle-v8';
 const SHELL = ['./', './index.html', './app.js', './illus.js', './model.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
