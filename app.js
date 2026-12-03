@@ -150,7 +150,7 @@ const OCC = [
   { id: 'gunluk', ad: 'Günlük', kisa: 'Günlük', acik: 'Şık ama rahat, her yere uyar' },
   { id: 'rahat', ad: 'Rahat', kisa: 'Rahat', acik: 'Tişört, sweatshirt, kot, sneaker' },
   { id: 'davet', ad: 'Davet / akşam', kisa: 'Davet', acik: 'Elbise, topuklu, zarif çanta' },
-  { id: 'spor', ad: 'Spor', kisa: 'Spor', acik: 'Hareket özgür, sneaker, sırt çantası' },
+  { id: 'spor', ad: 'Spor', kisa: 'Spor', acik: 'Hareket özgür, sneaker, rahat üstler' },
 ];
 const OCC_AD = Object.fromEntries(OCC.map(o => [o.id, o.ad]));
 const OCC_KISA = Object.fromEntries(OCC.map(o => [o.id, o.kisa]));
@@ -303,6 +303,11 @@ const SAMPLES = {
     ['canta', 'camel', 0, '1600857062241-98e5dba7f214'], ['canta', 'siyah', 0, '1614179689702-355944cd0918'], ['capraz', 'siyah', 0, '1620786514669-06e2340fce71'],
     ['sal', 'sari', 0, '1623832101940-647285e32a58'], ['kolye', 'altin', 0, '1786052337650-9e1c0dd01f5e'], ['kupe', 'altin', 0, '1779238226196-9ff713a9e4f6'],
     ['gozluk', 'siyah', 0, '1572635196237-14b3f281503f'], ['bere', 'sari', 0, '1576529598261-96e376f6aabb'],
+    // 2. sürüm örnekleri
+    ['tisort', 'siyah', 1, '1583743814966-8936f5b7be1a'], ['kazak', 'bordo', 3, '1759056911301-59c6f138e397'], ['ceket', 'siyah', 2, '1592343516109-362f7bd871aa'],
+    ['elbise', 'yesil', 1, '1685703203919-0c2cfc893c60'], ['tulum', 'bej', 1, '1780387477222-730504564368'], ['sort', 'kot', 1, '1591195853828-11db59a44f6b'],
+    ['loafer', 'kahve', 2, '1559334417-01b38aec66bd'], ['sandalet', 'beyaz', 1, '1619510331283-a46c425e48bb'],
+    ['bilezik', 'altin', 0, '1602173574767-37ac01994b2a'], ['saat', 'altin', 0, '1584208123923-cc027813cbcb'], ['sapka', 'camel', 0, '1583238619747-27950824e04d'],
   ],
   e: [
     ['tisort', 'beyaz', 1, '1581655353564-df123a1eb820'], ['tisort', 'lacivert', 1, '1666358070734-b9d6590278c9'], ['polo', 'siyah', 1, '1625910513413-c23b8bb81cba'],
@@ -313,10 +318,17 @@ const SAMPLES = {
     ['sort', 'haki', 1, '1740512922260-543b1b83c986'],
     ['spor', 'beyaz', 2, '1608229751021-ed4bd8677753'], ['loafer', 'kahve', 2, '1616406432452-07bc5938759d'], ['bot', 'kahve', 3, '1608256246200-53e635b5b65f'],
     ['saat', 'kahve', 0, '1542496658-e33a6d0d50f6'], ['kemer', 'kahve', 0, '1664286074176-5206ee5dc878'], ['atki', 'haki', 0, '1728034261956-2aaab983c2ea'],
-    ['bere', 'siyah', 0, '1618354691792-d1d42acfd860'], ['sirt', 'beyaz', 0, '1596273501899-336404ed1701'], ['gozluk', 'siyah', 0, '1572635196237-14b3f281503f'],
+    ['bere', 'siyah', 0, '1618354691792-d1d42acfd860'], ['gozluk', 'siyah', 0, '1572635196237-14b3f281503f'],
+    // 2. sürüm örnekleri
+    ['gomlek', 'beyaz', 2, '1603252109612-24fa03d145c8'], ['polo', 'beyaz', 1, '1621773881532-fe65715b5137'], ['tisort', 'siyah', 1, '1583743814966-8936f5b7be1a'],
+    ['sweat', 'kahve', 2, '1578768079052-aa76e52ff62e'], ['hirka', 'kahve', 1, '1758981400268-1181291b9503'], ['pantolon', 'gri', 2, '1499202977705-65f436dac18a'],
+    ['klasik', 'siyah', 2, '1668069226492-508742b03147'], ['sandalet', 'kahve', 1, '1585120824848-8a5cd41493d2'],
+    ['kravat', 'lacivert', 0, '1779630389516-334d96704c83'], ['sapka', 'beyaz', 0, '1588850561407-ed78c282e89b'],
   ],
 };
-SAMPLES.n = [...SAMPLES.e.filter(([c]) => !CATS[c].g), ...SAMPLES.k.filter(([c]) => ['bluz', 'etek', 'elbise', 'canta', 'sal', 'kolye'].includes(c)).slice(0, 7)];
+// Örnek gardırop sürümü: yeni örnekler eklenince artırılır, eski kullanıcılara yalnızca eksikler indirilir
+const SAMPLE_VER = 2;
+SAMPLES.n = [...SAMPLES.e.filter(([c]) => !CATS[c].g), ['sirt', 'beyaz', 0, '1596273501899-336404ed1701'],...SAMPLES.k.filter(([c]) => ['bluz', 'etek', 'elbise', 'canta', 'sal', 'kolye'].includes(c)).slice(0, 7)];
 // Cinsiyet değişince başka cinsiyetin örnek parçalarını yenisiyle değiştir (kendi parçalarına dokunma)
 let syncing = false;
 async function syncSamplesToGender() {
@@ -333,8 +345,28 @@ async function syncSamplesToGender() {
   } finally { syncing = false; }
 }
 // Örnek gardırobu gerçek fotoğraflarla yükle; internet yoksa çizimle devam et
-async function loadSamples(onProgress) {
-  const list = SAMPLES[S.gender] || SAMPLES.n;
+// Önceki sürümün örnek gardırobunu kullananlara yeni örnek parçaları ekle
+async function addNewSamples() {
+  if (store.get('sampleVer', 1) >= SAMPLE_VER || syncing) return;
+  const have = S.items.filter(i => i.sample);
+  if (!have.length) { store.set('sampleVer', SAMPLE_VER); return; }
+  const key = (cat, color) => cat + ':' + color;
+  const got = new Set(have.map(i => i.pid || key(i.cat, i.color)));
+  const missing = (SAMPLES[S.gender] || SAMPLES.n).filter(([cat, color, , pid]) => !got.has(pid) && !got.has(key(cat, color)));
+  syncing = true;
+  try {
+    if (missing.length) {
+      toast(`Örnek gardıroba ${missing.length} yeni parça ekleniyor…`);
+      await loadSamples(null, missing);
+      await refreshItems(); renderAll();
+      toast(`Örnek gardıroba ${missing.length} yeni parça eklendi`);
+    }
+    store.set('sampleVer', SAMPLE_VER);
+  } finally { syncing = false; }
+}
+async function loadSamples(onProgress, only) {
+  const list = only || SAMPLES[S.gender] || SAMPLES.n;
+  if (!only) store.set('sampleVer', SAMPLE_VER);
   const t0 = Date.now(); let done = 0;
   const one = async ([cat, color, w, pid], i) => {
     let photo = null;
@@ -344,7 +376,7 @@ async function loadSamples(onProgress) {
         if (r.ok) photo = (await processPhoto(await r.blob())).photo;
       } catch {}
     }
-    await DB.put({ id: 'ornek-' + uid(), cat, color, w: w || 2, su: !!CATS[cat].su, photo, sample: true, sg: S.gender || 'n', createdAt: t0 + i });
+    await DB.put({ id: 'ornek-' + uid(), cat, color, w: w || 2, su: !!CATS[cat].su, photo, sample: true, sg: S.gender || 'n', pid, createdAt: t0 + i });
     done++; if (onProgress) onProgress(done, list.length);
   };
   // Aynı anda 4 fotoğraf indir
@@ -585,8 +617,8 @@ function pickAccessories(items, c, o, g, usage, rnd) {
   }
   const take = (b) => { if (b) chosen.push(b.it); return !!b; };
 
-  // Çanta
-  {
+  // Çanta (erkeklere hiç çanta önerilmez)
+  if (!e) {
     const b = best('canta', null, (it) => {
       let s = 0;
       if (o.ayak && (it.color === o.ayak.color || (COLOR[it.color].warm && COLOR[o.ayak.color]?.warm))) s += 1;
@@ -735,7 +767,7 @@ function styleTips(c, o, acc, g) {
   if (c.occ === 'rahat') t.push('Rahat ama dağınık değil: tişörtün ütülü, sneakerın temiz olsun; küçük bir saat ya da kolye bütün görünümü toparlar.');
   if (c.occ === 'is') t.push(dis && dis.cat === 'ceket' ? 'Toplantıda blazerın tek düğmesini kapat, otururken aç; omuz çizgin net, duruşun rahat kalır.' : 'İş gününde tek bir net çizgi yeter: ütülü bir yaka ve temiz bir ayakkabı, kombinin geri kalanını taşır.');
   if (c.occ === 'davet') t.push(g === 'e' ? 'Akşam için ayakkabını parlat, kemerle aynı tonda olsun; detaylar akşam ışığında daha çok görünür.' : 'Akşam ışığı parlak yüzeyleri sever: takını bir tık iddialı, çantanı küçük ve zarif seç.');
-  if (c.occ === 'spor') t.push('Hareket özgür olsun: katmanları kolay çıkarılır seç, çantada yedek bir tişört bulunsun.');
+  if (c.occ === 'spor') t.push(g === 'e' ? 'Hareket özgür olsun: katmanları kolay çıkarılır seç, yanına yedek bir tişört al.' : 'Hareket özgür olsun: katmanları kolay çıkarılır seç, çantada yedek bir tişört bulunsun.');
   if (c.walk && ay) t.push(ay.cat === 'spor' ? 'Bugün çok yürüyeceğin için sneaker seçildi; şıklıktan ödün vermemek için çorabı ayakkabıyla aynı tonda seç.' : 'Çok yürüyeceksin: ayakkabın düz ve rahat olsun, yanına katlanır babet almak da akıllıca.');
   if (c.tst) {
     if (has('sal')) t.push('Şalı başörtüsü olarak bağlarken rengini çantan ya da ayakkabınla aynı aileden seç; yüzünün çevresinde temiz bir çerçeve oluşur.');
@@ -822,7 +854,7 @@ function colorPoem(c, o, acc, r) {
 
 function reasons(c) {
   const out = [`Hissedilen ~${Math.round(c.feel)}°. ${c.band}.`];
-  if (c.occ && c.occ !== 'gunluk') out.push(`Ortam: ${OCC_AD[c.occ]}. ${({ klasik: 'Blazer, gömlek, kumaş pantolon ve klasik ayakkabılar öne alındı; kot, sweatshirt ve sneaker geri planda.', rahat: 'Tişört, sweatshirt, kot ve sneaker öne alındı.', is: 'Gömlek, bluz, blazer ve düz ayakkabılar öne alındı.', davet: 'Elbise, topuklu ve zarif çantalar öne alındı.', spor: 'Sneaker, rahat üstler ve sırt çantası öne alındı.' })[c.occ]}`);
+  if (c.occ && c.occ !== 'gunluk') out.push(`Ortam: ${OCC_AD[c.occ]}. ${({ klasik: 'Blazer, gömlek, kumaş pantolon ve klasik ayakkabılar öne alındı; kot, sweatshirt ve sneaker geri planda.', rahat: 'Tişört, sweatshirt, kot ve sneaker öne alındı.', is: 'Gömlek, bluz, blazer ve düz ayakkabılar öne alındı.', davet: 'Elbise, topuklu ve zarif çantalar öne alındı.', spor: S.gender === 'e' ? 'Sneaker ve rahat üstler öne alındı.' : 'Sneaker, rahat üstler ve sırt çantası öne alındı.' })[c.occ]}`);
   if (c.walk) out.push('Çok yürüyeceğin için topuklu ve sert ayakkabılar geri planda.');
   if (c.tst) out.push('Tesettür tercihin: kapalı ve uzun parçalar, şal başörtüsü olarak öne alındı.');
   if (c.snowy) out.push('Kar bekleniyor: su geçirmez dış giyim ve bot öne alındı.');
@@ -992,6 +1024,7 @@ function renderWeek() {
       if (o.ic) tiles.splice(tiles.length - 1, 0, tile(o.ic, 'İçte blazer'));
       card.append(h('div', { class: 'look' + (o.tek ? ' tek' : '') }, tiles));
       if (acc.chosen.length) card.append(h('div', { class: 'acc' }, acc.chosen.map(a => tile(a, cap(shortName(a.cat))))));
+      card.append(h('button', { class: 'btn ghost look-btn', type: 'button', onclick: () => openLookSheet({ d, c, o, acc }) }, h('span', { 'aria-hidden': 'true', text: '◫' }), 'Kombini modelde gör'));
       if (acc.ideas.length) card.append(h('div', { class: 'suggest' }, h('span', { class: 'lab', text: 'Dolabında yoksa, şu yakışır' }), h('ul', {}, acc.ideas.map(t => h('li', { text: cap(t) })))));
       const tips = styleTips(c, o, acc, S.gender || 'n');
       if (tips.length) card.append(h('div', { class: 'howto' }, h('h4', { text: 'Nasıl giyilir' }), h('ol', {}, tips.map(t => h('li', { text: t })))));
@@ -1044,6 +1077,264 @@ function dayActions(d, o, acc, locked) {
     } }, h('span', { text: '✓' }), locked ? 'Giydim (geri al)' : 'Bunu giydim'));
   }
   return wrap;
+}
+
+// ---------- Birleşik görünüm: önerilen parçaları tek bir görselde birleştir ----------
+const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+// Düz zeminde çekilmiş fotoğrafın arka planını kenarlardan başlayarak temizler.
+// Zemin karmaşıksa (manken, oda vb.) dokunmaz ve false döner.
+function removeBg(cv) {
+  const W = cv.width, H = cv.height, x = cv.getContext('2d', { willReadFrequently: true });
+  const im = x.getImageData(0, 0, W, H), d = im.data, N = W * H;
+  const lab = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { const l = rgbToLab([d[i * 4], d[i * 4 + 1], d[i * 4 + 2]]); lab[i * 3] = l[0]; lab[i * 3 + 1] = l[1]; lab[i * 3 + 2] = l[2]; }
+  const border = [];
+  for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) if (xx < 3 || yy < 3 || xx >= W - 3 || yy >= H - 3) border.push(yy * W + xx);
+  const cl = [];
+  for (const i of border) {
+    const l = [lab[i * 3], lab[i * 3 + 1], lab[i * 3 + 2]];
+    let c = cl.find(b => dist(b.l, l) < 14); if (!c) { c = { l, n: 0 }; cl.push(c); } c.n++;
+  }
+  // Yalnızca neredeyse düz bir zemin (kenarların ≥ %75'i tek ton) temizlenir
+  cl.sort((a, b) => b.n - a.n);
+  if (!cl.length || cl[0].n < border.length * 0.75) return false;
+  const bg = cl.filter(c => c.n > border.length * 0.08);
+  const T = 20 * 20;
+  const isBg = (i) => bg.some(b => (lab[i * 3] - b.l[0]) ** 2 + (lab[i * 3 + 1] - b.l[1]) ** 2 + (lab[i * 3 + 2] - b.l[2]) ** 2 < T);
+  const mask = new Uint8Array(N), q = new Int32Array(N); let qh = 0, qt = 0;
+  for (const i of border) if (!mask[i] && isBg(i)) { mask[i] = 1; q[qt++] = i; }
+  while (qh < qt) {
+    const i = q[qh++], xx = i % W, yy = (i / W) | 0;
+    for (const j of [xx > 0 ? i - 1 : -1, xx < W - 1 ? i + 1 : -1, yy > 0 ? i - W : -1, yy < H - 1 ? i + W : -1]) if (j >= 0 && !mask[j] && isBg(j)) { mask[j] = 1; q[qt++] = j; }
+  }
+  const frac = qt / N;
+  if (frac < 0.12 || frac > 0.88) return false;
+  for (let i = 0; i < N; i++) {
+    if (mask[i]) { d[i * 4 + 3] = 0; continue; }
+    const xx = i % W, yy = (i / W) | 0;
+    if ((xx > 0 && mask[i - 1]) || (xx < W - 1 && mask[i + 1]) || (yy > 0 && mask[i - W]) || (yy < H - 1 && mask[i + W])) d[i * 4 + 3] = 130;
+  }
+  x.putImageData(im, 0, 0);
+  return true;
+}
+// Saydam kenarları kırp: parça kutusuna tam otursun
+function trimCanvas(cv) {
+  const W = cv.width, H = cv.height, d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) if (d[(yy * W + xx) * 4 + 3] > 16) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+  if (x1 < 0) return cv;
+  const p = 3; x0 = Math.max(0, x0 - p); y0 = Math.max(0, y0 - p); x1 = Math.min(W - 1, x1 + p); y1 = Math.min(H - 1, y1 + p);
+  const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+  o.getContext('2d').drawImage(cv, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+  return o;
+}
+async function prepPiece(it) {
+  const img = await loadImage(imgSrc(it));
+  const cv = document.createElement('canvas');
+  if (isIll(it)) {
+    cv.width = 360; cv.height = 480; cv.getContext('2d').drawImage(img, 0, 0, 360, 480);
+    return { c: trimCanvas(cv), cut: true };
+  }
+  const k = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
+  cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+  cv.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, cv.width, cv.height);
+  const orig = document.createElement('canvas'); orig.width = cv.width; orig.height = cv.height; orig.getContext('2d').drawImage(cv, 0, 0);
+  const cut = removeBg(cv);
+  return { c: cut ? trimCanvas(cv) : cv, cut, orig };
+}
+function rrect(x, X, Y, W, H, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); }
+function drawPiece(x, pc, box, align = 'center', rot = 0) {
+  const { c, cut } = pc;
+  const s = Math.min(box.w / c.width, box.h / c.height), dw = c.width * s, dh = c.height * s;
+  const dx = box.x + (box.w - dw) / 2;
+  const dy = align === 'top' ? box.y : align === 'bottom' ? box.y + box.h - dh : box.y + (box.h - dh) / 2;
+  x.save();
+  x.translate(dx + dw / 2, dy + dh / 2); x.rotate(rot * Math.PI / 180);
+  x.shadowColor = 'rgba(0,0,0,.20)'; x.shadowBlur = 26; x.shadowOffsetY = 12;
+  if (cut) x.drawImage(c, -dw / 2, -dh / 2, dw, dh);
+  else {
+    // Arka planı temizlenemeyen fotoğraf: polaroid gibi yuvarlak köşeli kart
+    rrect(x, -dw / 2, -dh / 2, dw, dh, 22); x.fillStyle = '#fff'; x.fill();
+    x.shadowColor = 'transparent'; x.clip(); x.drawImage(c, -dw / 2, -dh / 2, dw, dh);
+  }
+  x.restore();
+}
+// Kart: arka planı temizlenmiş parça beyaz kartın ortasına, temizlenemeyen fotoğraf kartı doldurur
+function drawCard(x, pc, box, rot = 0) {
+  // Fotoğraflarda kırpılmamış orijinal kullanılır (kartta zemin temizliğine gerek yok)
+  const c = pc.orig || pc.c, cut = !pc.orig;
+  x.save();
+  x.translate(box.x + box.w / 2, box.y + box.h / 2); x.rotate(rot * Math.PI / 180);
+  x.shadowColor = 'rgba(0,0,0,.14)'; x.shadowBlur = 22; x.shadowOffsetY = 8;
+  rrect(x, -box.w / 2, -box.h / 2, box.w, box.h, 20); x.fillStyle = '#fff'; x.fill();
+  x.shadowColor = 'transparent'; x.clip();
+  if (cut) {
+    const pad = 0.1, s = Math.min(box.w * (1 - 2 * pad) / c.width, box.h * (1 - 2 * pad) / c.height);
+    x.drawImage(c, -c.width * s / 2, -c.height * s / 2, c.width * s, c.height * s);
+  } else {
+    const s = Math.max(box.w / c.width, box.h / c.height);
+    x.drawImage(c, -c.width * s / 2, -c.height * s / 2, c.width * s, c.height * s);
+  }
+  x.restore();
+}
+function wrapText(x, text, maxW) {
+  const lines = []; let cur = '';
+  for (const w of text.split(' ')) { const t = cur ? cur + ' ' + w : w; if (x.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
+  if (cur) lines.push(cur);
+  return lines;
+}
+// Manken için parça tanımı: tür + renk (takılarda metal tonu)
+// Parçanın fotoğrafının ortasından kumaş tonu ve dokusu çıkar (orta bölge kıyafetin rengine benziyorsa)
+function fabricOf(pc, it) {
+  const base = COLOR[it.color]?.hex || '#999999';
+  if (!pc || !pc.orig || COLOR[it.color]?.m) return { hex: base, tex: null };
+  const o = pc.orig, N = 64, k = 0.34;
+  const c = document.createElement('canvas'); c.width = N; c.height = N;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(o, o.width * (0.5 - k / 2), o.height * (0.5 - k / 2), o.width * k, o.height * k, 0, 0, N, N);
+  const im = x.getImageData(0, 0, N, N), d = im.data;
+  let r = 0, g = 0, b = 0; const L = new Float32Array(N * N);
+  const bl = rgbToLab(hexToRgb(base)); let near = 0;
+  for (let i = 0; i < N * N; i++) {
+    r += d[i * 4]; g += d[i * 4 + 1]; b += d[i * 4 + 2]; L[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+    const l = rgbToLab([d[i * 4], d[i * 4 + 1], d[i * 4 + 2]]);
+    // açıklık farkı (gölge, kıvrım) daha az önemli; ton farkı çok önemli
+    if (Math.hypot((l[0] - bl[0]) * 0.5, l[1] - bl[1], l[2] - bl[2]) < 22) near++;
+  }
+  r /= N * N; g /= N * N; b /= N * N;
+  const avg = [r, g, b];
+  // Ortadaki bölgenin çoğu kıyafetin renginde değilse (arka plan, ten, başka parça) fotoğrafa güvenme
+  if (near < N * N * 0.7 || dist(rgbToLab(avg), bl) > 26) return { hex: base, tex: null };
+  const hx = '#' + avg.map((v, i) => Math.round(v * 0.7 + hexToRgb(base)[i] * 0.3).toString(16).padStart(2, '0')).join('');
+  let mean = 0; for (const v of L) mean += v; mean /= L.length;
+  let sd = 0; for (const v of L) sd += (v - mean) ** 2; sd = Math.sqrt(sd / L.length);
+  if (sd < 3 || sd > 40) return { hex: hx, tex: null };
+  for (let i = 0; i < N * N; i++) { const v = Math.max(0, Math.min(255, 128 + (L[i] - mean) * 1.3)); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+  x.putImageData(im, 0, 0);
+  return { hex: hx, tex: c };
+}
+function modelSpec(o, acc, pieces = new Map()) {
+  const P = (it) => it && { cat: it.cat, ...fabricOf(pieces.get(it.id), it), metal: it.color === 'altin' ? '#c9a24a' : it.color === 'gumus' ? '#b7bcc3' : null };
+  const g = S.gender === 'e' ? 'e' : S.gender === 'k' ? 'k'
+    : (o.tek || o.alt?.cat === 'etek' || ['bluz', 'tunik'].includes(o.ust?.cat) || acc.chosen.some(a => CATS[a.cat].g === 'k')) ? 'k' : 'e';
+  return { g, tst: !!S.tesettur, ust: P(o.ust), alt: P(o.alt), tek: P(o.tek), ic: P(o.ic), dis: P(o.dis), ayak: P(o.ayak), aks: acc.chosen.map(P) };
+}
+async function renderLookImage({ d, c, o, acc }, mode = 'model') {
+  const W = 1080, H = 1350;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  const fd = cssVar('--font-display') || 'Georgia, serif', fb = cssVar('--font-body') || 'sans-serif', dw = cssVar('--display-weight') || '500';
+  try { await Promise.all([document.fonts.load(`${dw} 60px ${fd}`), document.fonts.load(`italic ${dw} 40px ${fd}`), document.fonts.load(`600 22px ${fb}`)]); } catch {}
+  const ink = cssVar('--ink'), muted = cssVar('--muted'), accent = cssVar('--accent');
+  x.fillStyle = cssVar('--surface'); x.fillRect(0, 0, W, H);
+  // Başlık
+  const date = new Date(d.date + 'T12:00:00');
+  const [ico, desc] = WX(d.code);
+  x.fillStyle = muted; x.font = `600 22px ${fb}`; if ('letterSpacing' in x) x.letterSpacing = '4px';
+  x.textAlign = 'left'; x.fillText(`GÜNÜN KOMBİNİ · ${(OCC_AD[c.occ] || 'Günlük').toLocaleUpperCase('tr')}`, 56, 80);
+  x.textAlign = 'right'; x.fillText(`${desc.toLocaleUpperCase('tr')} · EN DÜŞÜK ${Math.round(d.tmin)}°`, W - 56, 80);
+  if ('letterSpacing' in x) x.letterSpacing = '0px';
+  x.fillStyle = ink; x.font = `${dw} 58px ${fd}`;
+  x.textAlign = 'left'; x.fillText(`${cap(date.toLocaleDateString('tr-TR', { weekday: 'long' }))}, ${date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}`, 54, 146);
+  x.textAlign = 'right'; x.fillText(`${ico} ${Math.round(d.tmax)}°`, W - 54, 146);
+  // Sahne
+  x.fillStyle = cssVar('--tile'); rrect(x, 40, 180, W - 80, 1020, 36); x.fill();
+  const pieces = new Map();
+  const all = [o.dis, o.ic, o.ust, o.alt, o.tek, o.ayak, ...acc.chosen].filter(Boolean);
+  await Promise.all(all.map(async it => { try { pieces.set(it.id, await prepPiece(it)); } catch {} }));
+  if (mode === 'model') {
+    // Solda giydirilmiş manken
+    const B = { x: 60, y: 196, w: 600, h: 1000 }, s = Math.min(B.w / 200, (B.h - 10) / 500);
+    const mx = B.x + B.w / 2, floorY = B.y + 494 * s;
+    x.save();
+    // Stüdyo: arkadan yumuşak ışık, zemin çizgisi ve ayak altında yumuşak gölge
+    rrect(x, 40, 180, W - 80, 1020, 36); x.clip();
+    const lightC = cssVar('--surface') || '#ffffff';
+    const rg = x.createRadialGradient(mx, B.y + 330, 40, mx + 60, B.y + 400, 720);
+    rg.addColorStop(0, lightC); rg.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = rg; x.fillRect(40, 180, W - 80, 1020);
+    const fl = x.createLinearGradient(0, floorY - 70, 0, 1200); fl.addColorStop(0, 'rgba(0,0,0,0)'); fl.addColorStop(0.35, 'rgba(0,0,0,.035)'); fl.addColorStop(1, 'rgba(0,0,0,.07)');
+    x.fillStyle = fl; x.fillRect(40, floorY - 70, W - 80, 1200 - floorY + 70);
+    const sh = x.createRadialGradient(mx, floorY, 4, mx, floorY, 120); sh.addColorStop(0, 'rgba(0,0,0,.28)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+    x.save(); x.translate(mx, floorY); x.scale(1, 0.13); x.translate(-mx, -floorY); x.fillStyle = sh; x.fillRect(mx - 130, floorY - 130, 260, 260); x.restore();
+    x.restore();
+    x.save();
+    x.translate(mx - 100 * s, B.y); x.scale(s, s);
+    KombinleModel.draw(x, modelSpec(o, acc, pieces));
+    x.restore();
+    // Sağda gerçek parçalar
+    const list = [o.dis, o.ic, o.tek || o.ust, o.alt, o.ayak, ...acc.chosen].filter(it => it && pieces.has(it.id)).slice(0, 10);
+    const cw = 150, gap = 18, rows = Math.ceil(list.length / 2);
+    const ch = Math.min(150, (960 - gap * (rows - 1)) / Math.max(rows, 1));
+    let y0 = 210 + (960 - (rows * ch + (rows - 1) * gap)) / 2;
+    list.forEach((it, i) => drawCard(x, pieces.get(it.id), { x: 694 + (i % 2) * (cw + gap), y: y0 + Math.floor(i / 2) * (ch + gap), w: cw, h: ch }));
+  } else {
+  const aks = acc.chosen.filter(a => pieces.has(a.id)).slice(0, 5);
+  const M = { x: aks.length ? 70 : 190, y: 210, w: 700, h: 960 };
+  const at = (fx, fy, fw, fh) => ({ x: M.x + fx * M.w, y: M.y + fy * M.h, w: fw * M.w, h: fh * M.h });
+  const put = (it, box, align, rot) => { if (it && pieces.has(it.id)) drawPiece(x, pieces.get(it.id), box, align, rot); };
+  const main = [o.tek || o.ust, o.alt, o.ic, o.dis, o.ayak].filter(it => it && pieces.has(it.id));
+  const flat = main.every(it => pieces.get(it.id).cut);
+  if (!flat) {
+    // Mozaik (lookbook) düzeni: iki sütun, parçalar giyiliş sırasına göre
+    const WT = { ust: 3, alt: 3.4, tek: 5, dis: 4, ayak: 2 };
+    const cols = [{ its: [], h: 0 }, { its: [], h: 0 }];
+    const order = [o.dis, o.ic, o.tek || o.ust, o.alt, o.ayak].filter(it => it && pieces.has(it.id));
+    for (const it of order) { const col = cols[0].h <= cols[1].h ? cols[0] : cols[1]; const wt = it === o.ic ? 3 : WT[slotOf(it)]; col.its.push({ it, wt }); col.h += wt; }
+    const used = cols.filter(cl => cl.its.length), gap = 20;
+    const cw = (M.w - gap * (used.length - 1)) / used.length;
+    used.forEach((cl, ci) => {
+      let yy = M.y; const unit = (M.h - gap * (cl.its.length - 1)) / cl.h;
+      for (const { it, wt } of cl.its) { drawCard(x, pieces.get(it.id), { x: M.x + ci * (cw + gap), y: yy, w: cw, h: wt * unit }); yy += wt * unit + gap; }
+    });
+  } else if (o.tek) {
+    put(o.dis, at(0, 0, 0.55, 0.62), 'top', -5);
+    put(o.tek, at(o.dis ? 0.3 : 0.17, 0, 0.66, 0.8), 'top', 0);
+  } else {
+    const side = !!(o.dis || o.ic);
+    put(o.dis, at(0, 0, 0.56, 0.54), 'top', -5);
+    put(o.ic, at(0.44, 0.03, 0.56, 0.48), 'top', 4);
+    put(o.alt, at(0.24, 0.37, 0.52, 0.46), 'top', 0);
+    put(o.ust, at(side ? 0.2 : 0.16, 0.02, side ? 0.6 : 0.68, 0.42), 'bottom', 0);
+  }
+  if (flat) put(o.ayak, at(0.2, 0.84, 0.6, 0.16), 'center', 0);
+  if (aks.length) {
+    const gap = 20, sh = Math.min(210, (M.h - gap * (aks.length - 1)) / aks.length);
+    let yy = M.y + (M.h - (sh * aks.length + gap * (aks.length - 1))) / 2;
+    aks.forEach((a) => { drawCard(x, pieces.get(a.id), { x: 800, y: yy, w: 210, h: sh }); yy += sh + gap; });
+  }
+  }
+  // Alt yazı: parçalar + marka
+  x.textAlign = 'left'; x.fillStyle = muted; x.font = `500 24px ${fb}`;
+  const names = [o.tek || o.ust, o.alt, o.ic, o.dis, o.ayak, ...acc.chosen].filter(Boolean).map(it => cap(itemLabel(it)));
+  wrapText(x, names.join(' · '), 760).slice(0, 3).forEach((l, i) => x.fillText(l, 56, 1246 + i * 34));
+  x.textAlign = 'right'; x.font = `italic ${dw} 44px ${fd}`; x.fillStyle = accent;
+  const leW = x.measureText('le').width; x.fillText('le', W - 56, 1290);
+  x.font = `${dw} 44px ${fd}`; x.fillStyle = ink; x.fillText('Kombin', W - 56 - leW, 1290);
+  return cv;
+}
+async function openLookSheet(entry, mode = store.get('lookMode', 'model')) {
+  const box = h('div', { class: 'look-preview' }, h('div', { class: 'skeleton', style: 'height:auto;aspect-ratio:4/5' }));
+  const row = h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', text: 'Kapat', onclick: closeSheet }));
+  const modes = h('div', { class: 'opts', role: 'group', 'aria-label': 'Görünüm' }, [['model', 'Modelde'], ['parca', 'Parçalar']].map(([id, ad]) =>
+    h('button', { class: 'chip', type: 'button', 'aria-pressed': String(mode === id), text: ad, onclick: () => { if (id !== mode) { store.set('lookMode', id); openLookSheet(entry, id); } } })));
+  openSheet([h('h3', { text: 'Kombinin görünümü' }), modes, box,
+    h('p', { class: 'sub', text: mode === 'model'
+      ? 'Kombin, parçaların türü ve rengiyle bir manken üzerinde çizilir; yanında gerçek fotoğrafları durur.'
+      : 'Önerilen parçalar tek bir görselde, üst üste giyildiği sırayla. Düz bir zeminde çekilmiş fotoğrafların arka planı otomatik temizlenir.' }), row]);
+  try {
+    const cv = await renderLookImage(entry, mode);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    const url = URL.createObjectURL(blob);
+    const name = `kombinle-${entry.d.date}.png`;
+    box.replaceChildren(h('img', { src: url, alt: 'Önerilen kombinin birleşik görseli' }));
+    const file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) row.prepend(h('button', { class: 'btn', type: 'button', text: 'Paylaş', onclick: () => navigator.share({ files: [file], title: 'Kombinle' }).catch(() => {}) }));
+    row.prepend(h('a', { class: 'btn' + (row.children.length > 1 ? ' ghost' : ''), href: url, download: name, text: 'Görseli indir' }));
+  } catch (e) {
+    console.error(e);
+    box.replaceChildren(h('p', { class: 'err', text: 'Görsel hazırlanamadı. Tekrar dene.' }));
+  }
 }
 
 function reroll(date) {
@@ -1513,7 +1804,9 @@ $('#setBtn').addEventListener('click', openSettingsSheet);
   await refreshWeather();
   renderAll();
   // Eski sürümden kalan ya da başka cinsiyete ait örnekleri bir kez yenile
-  if (S.gender) syncSamplesToGender();
+  if (S.gender) await syncSamplesToGender();
+  // Yeni sürümle gelen örnek parçaları ekle
+  if (S.gender) await addNewSamples();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     try { await navigator.serviceWorker.register('sw.js'); } catch {}
   }

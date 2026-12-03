@@ -129,6 +129,10 @@ h2.page { font-family: var(--font-display); font-weight: var(--display-weight); 
 .acc .tile.ill img { padding: 10% 14% 30%; }
 .acc .tile .cap { font-size: 10px; padding: 2px 6px; }
 .acc .tile .cap b { display: none; }
+.look-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.look-btn span { color: var(--accent); font-size: 16px; }
+.look-preview img { width: 100%; border-radius: 16px; box-shadow: 0 6px 24px rgba(0,0,0,.12); }
+a.btn { text-decoration: none; display: inline-block; }
 .suggest { display: grid; gap: 6px; }
 .suggest .lab { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 .suggest ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -292,6 +296,7 @@ input[type="search"] { width: 100%; border: 1px solid var(--line); background: v
 
 <div id="sheetRoot"></div>
 <script src="illus.js"></script>
+<script src="model.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
